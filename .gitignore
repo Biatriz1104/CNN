@@ -1,0 +1,9 @@
+dados/
+checkpoints/
+*.pt
+*.pth
+__pycache__/
+.ipynb_checkpoints/
+/teste
+/venv
+dados
