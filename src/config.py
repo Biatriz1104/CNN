@@ -1,21 +1,120 @@
-from pathlib import Path
+'''Configuração geral: todos os "botões" do experimento e as pastas de saída.'''
 import os
+from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
-DIR_DADOS = Path(os.environ.get("PP02_DADOS", RAIZ / "dados"))
-DIR_BASE = DIR_DADOS / "PlantVillage-Dataset" / "raw" / "color"
-DIR_RESULTADOS = RAIZ / "resultados"
-DIR_FIGURAS = DIR_RESULTADOS / "figuras"
-ARQ_PARTICAO = RAIZ / "particao.csv"
-URL_REPO = "https://github.com/spMohanty/PlantVillage-Dataset.git"
+import torch
 
-# semente fixa e e 3 sementes no treino da ResNet-18 e da topologia própria
-SEMENTE_PARTICAO = 42
-SEMENTES_TREINO = [42, 43, 44]
+# =====================================================================
+# 0.3 CONFIGURAÇÃO GERAL: todos os "botões" do experimento ficam aqui
+# =====================================================================
 
-FRACOES = {"treino": 0.70, "validacao": 0.15, "teste": 0.15}
-FRACAO_SUBAMOSTRA = 0.50 # para gpu
-NUM_CLASSES = 38
-MEDIA_IMAGENET = (0.485, 0.456, 0.406)
-DESVIO_IMAGENET = (0.229, 0.224, 0.225)
-EXTENSOES = {".jpg", ".jpeg", ".png"}
+# --- Modo de execução -------------------------------------------------
+# True roda o pipeline inteiro com ~10% dos dados e 2 épocas, só para conferir
+# que nada quebra. Para os resultados oficiais, use False.
+MODO_RAPIDO = False
+
+# Pelo protocolo (Seção 5), o TESTE é usado UMA única vez, com os modelos já
+# congelados, e nenhuma decisão pode ser revista depois de olhar para ele.
+#   False -> todas as análises usam a VALIDAÇÃO (use enquanto ajusta a topologia/LR);
+#   True  -> as análises finais usam o TESTE (o modelo final continua sendo escolhido
+#            pela validação). No projeto completo, o ideal é liberar o teste só
+#            quando os 8 modelos (Exp. 1 a 4) estiverem prontos.
+LIBERAR_TESTE = True
+
+# --- Protocolo experimental (IDÊNTICO para todas as redes) -------------
+SEMENTE_PARTICAO   = 42    # semente fixa da partição 70/15/15
+FRACAO_TREINO      = 1.0   # subamostra estratificada fixa do treino (mínimo 0.5 pelo enunciado)
+TAM_LOTE           = 64    # mesmo tamanho de lote para todas as redes
+MAX_EPOCAS         = 30    # orçamento máximo de épocas
+PACIENCIA          = 6     # parada antecipada: nº de épocas sem melhora da F1 macro de validação
+EPOCAS_AQUECIMENTO = 2     # aquecimento linear da taxa de aprendizado (estabiliza o treino do zero)
+
+# Otimizador: SGD com momento de Nesterov, o mesmo para todas as redes.
+LR               = 0.01    # taxa de aprendizado inicial (pode ser recalibrada na Seção 6)
+MOMENTO          = 0.9
+DECAIMENTO_PESOS = 5e-4    # regularização L2 (weight decay)
+CLIP_GRAD        = 5.0     # limita a norma do gradiente (evita explosões no início do treino do zero)
+PESO_AUX_INCEPTION = 0.4   # peso da perda do classificador auxiliar da InceptionV3 (valor do artigo original)
+
+# --- Busca de hiperparâmetros (orçamento DECLARADO) --------------------
+BUSCAR_LR   = False                  # True: calibra a LR na ResNet-18 e a transfere para as demais redes
+GRADE_LR    = [0.003, 0.01, 0.03]    # 3 configurações...
+EPOCAS_BUSCA = 5                     # ...de 5 épocas cada, na ResNet-18, semente 42 (≈ 15 épocas de GPU)
+
+# --- Experimentos: rede -> lista de sementes ----------------------------
+# ResNet-18 e topologia própria: 3 sementes; VGG-16 e InceptionV3: 1 semente (protocolo, item 8).
+# A ordem importa: as redes baratas vêm primeiro, e a VGG-16, de longe a mais cara, fica por último.
+EXPERIMENTOS = {
+    'exp1': {'resnet18': [42, 43, 44], 'inception_v3': [42], 'vgg16_bn': [42]},
+    'exp3': {'folhanet': [42, 43, 44]},
+}
+SEMENTE_PRINCIPAL = 42
+
+# Resolução de entrada de cada rede. A InceptionV3 foi projetada para 299×299;
+# as demais usam 224×224. ATENÇÃO: isso é um FATOR DE CONFUSÃO na comparação.
+TAMANHO_ENTRADA = {'resnet18': 224, 'vgg16_bn': 224, 'inception_v3': 299, 'folhanet': 224}
+
+# Nomes "bonitos" para tabelas e gráficos
+NOMES_EXIBICAO = {'resnet18': 'ResNet-18', 'vgg16_bn': 'VGG-16 (BN)',
+                  'inception_v3': 'InceptionV3', 'folhanet': 'FolhaNet (própria)'}
+CORES_REDE = {'resnet18': '#1f77b4', 'vgg16_bn': '#d62728',
+              'inception_v3': '#2ca02c', 'folhanet': '#ff7f0e'}
+
+# Normalização com as estatísticas da ImageNet em TODOS os experimentos (exigência do protocolo)
+MEDIA_IMAGENET  = [0.485, 0.456, 0.406]
+DESVIO_IMAGENET = [0.229, 0.224, 0.225]
+
+# --- Avaliação ------------------------------------------------------------
+N_BOOTSTRAP      = 1000   # reamostragens do IC 95% da F1 macro
+N_IMGS_TEMPO_GPU = 1000   # imagens usadas para medir o tempo de predição em GPU
+MEDIR_CPU        = True   # mede também em CPU (cenário mais próximo de um celular)
+N_IMGS_TEMPO_CPU = 50     # em CPU medimos 50 imagens (lote 1) e extrapolamos para 1.000
+
+# --- Ajustes automáticos do modo rápido ----------------------------------
+if MODO_RAPIDO:
+    FRACAO_RAPIDO = 0.10
+    MAX_EPOCAS, PACIENCIA, EPOCAS_AQUECIMENTO = 2, 2, 1
+    EXPERIMENTOS = {e: {r: [SEMENTE_PRINCIPAL] for r in redes} for e, redes in EXPERIMENTOS.items()}
+    N_BOOTSTRAP, GRADE_LR, EPOCAS_BUSCA = 100, [0.01], 1
+
+assert MODO_RAPIDO or FRACAO_TREINO >= 0.5, 'O enunciado só permite subamostrar até 50% do treino.'
+
+# --- Dispositivo e desempenho ---------------------------------------------
+DEVICE    = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+USAR_AMP  = DEVICE.type == 'cuda'          # precisão mista (torch.autocast) só faz sentido em GPU
+N_WORKERS = min(8, os.cpu_count() or 2)    # processos que leem e transformam as imagens em paralelo
+torch.backends.cudnn.benchmark = True      # escolhe o algoritmo de convolução mais rápido
+                                           # (custo: pequena não determinância, a declarar no relatório)
+
+# ------------------------------------------------------------------
+# 1.1 Onde fica a base (antes: /content/PlantVillage-Dataset, no Colab)
+# ------------------------------------------------------------------
+RAIZ = Path(__file__).resolve().parent.parent          # pasta do projeto
+# Para guardar a base em outro lugar: variável de ambiente PP02_DADOS
+DIR_REPO  = Path(os.environ.get('PP02_DADOS', RAIZ / 'dados')) / 'PlantVillage-Dataset'
+DIR_DADOS = DIR_REPO / 'raw' / 'color'
+
+# ------------------------------------------------------------------
+# 0.4 Pastas de saída (no Google Drive, para sobreviver a quedas da sessão)
+# ------------------------------------------------------------------
+USAR_DRIVE = True
+DIR_SAIDA = RAIZ / 'resultados'                   # alternativa local (antes: /content/PP02)
+if USAR_DRIVE:
+    try:
+        from google.colab import drive            # só existe no Colab
+        drive.mount('/content/drive')
+        DIR_SAIDA = Path('/content/drive/MyDrive/PP02')
+    except Exception:
+        pass                                      # fora do Colab: salva localmente
+
+# O modo rápido grava em outra pasta, para não misturar com os resultados oficiais
+if MODO_RAPIDO:
+    DIR_SAIDA = DIR_SAIDA.parent / (DIR_SAIDA.name + '_modo_rapido')
+
+DIR_CKPT = DIR_SAIDA / 'checkpoints'   # pesos (melhor época e última época) de cada execução
+DIR_HIST = DIR_SAIDA / 'historicos'    # histórico de treino por época (.csv)
+DIR_FIG  = DIR_SAIDA / 'figuras'       # todas as figuras (.png)
+DIR_TAB  = DIR_SAIDA / 'tabelas'       # todas as tabelas (.csv)
+DIR_PRED = DIR_SAIDA / 'predicoes'     # probabilidades softmax de validação e teste (.npz)
+for d in (DIR_CKPT, DIR_HIST, DIR_FIG, DIR_TAB, DIR_PRED):
+    d.mkdir(parents=True, exist_ok=True)

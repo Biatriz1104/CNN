@@ -7,3 +7,7 @@ seaborn
 scipy
 scikit-learn
 Pillow
+tqdm
+torchinfo
+statsmodels
+jinja2

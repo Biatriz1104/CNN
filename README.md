@@ -8,11 +8,21 @@ São comparadas a **ResNet-18** e uma **topologia própria**, treinadas com 3 se
 
 ```text
 .
+├── main.py                  # único ponto de entrada: python main.py <etapa>
 ├── src/
-│   ├── config.py            # caminhos, sementes e constantes
-│   └── tratamento_base.py   # download, verificação e partição da base
-├── resultados/              # tabelas e figuras geradas
-├── particao.csv             # partição treino/validação/teste (gerada)
+│   ├── config.py            # todos os "botões" (épocas, LR, sementes, pastas)
+│   ├── utils.py             # sementes e exibição de tabelas
+│   ├── dados.py             # download, limpeza, partição, transformações e DataLoaders
+│   ├── topologia.py         # topologia própria (FolhaNet)
+│   ├── modelos.py           # fábrica de modelos (consagradas + FolhaNet) e documentação
+│   ├── treino.py            # laço de treino, avaliação, checkpoints e busca da LR
+│   ├── metricas.py          # métricas, ROC, bootstrap, McNemar, tempo de predição
+│   ├── graficos.py          # todas as figuras
+│   ├── analise.py           # tabelas A1–A6 e escolha do modelo final
+│   └── experimentos/
+│       ├── exp1.py          # consagradas, do zero
+│       └── exp3.py          # FolhaNet, do zero
+├── resultados/              # particao.csv, checkpoints, históricos, tabelas e figuras (gerados)
 ├── requirements.txt
 └── README.md
 ```
@@ -41,30 +51,28 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Baixar e tratar a base
+### 3. Rodar o pipeline
+
+Sempre a partir da **raiz do projeto**:
 
 ```bash
-python -m src.tratamento_base
+python main.py dados      # baixa a base, partição, análise exploratória e documentação da FolhaNet
+python main.py treino     # Experimentos 1 e 3 (retoma do último checkpoint se a sessão cair)
+python main.py analise    # tabelas e figuras A1 a A6, McNemar e modelo final
+python main.py tudo       # as três etapas em sequência
 ```
 
-> ⚠️ Rode sempre a partir da **raiz do projeto** e com `-m`, pois o código usa imports relativos.
-> O download requer o `git` instalado.
+> O download requer o `git` instalado. Para testar rápido se nada quebra, use `MODO_RAPIDO = True` em `src/config.py`.
 
-**Opções:**
-
-| Flag                | O que faz                                                        |
-| ------------------- | ---------------------------------------------------------------- |
-| `--forcar`          | Gera a partição novamente, mesmo que o `particao.csv` já exista  |
-| `--sem-verificacao` | Pula a checagem de que as imagens são RGB 256×256                |
-
-## 📦 O que o script gera
+## 📦 O que o pipeline gera
 
 - `dados/PlantVillage-Dataset/` — base baixada (apenas `raw/color`)
-- `particao.csv` — partição estratificada: **70% treino / 15% validação / 15% teste**, com uma subamostra de 50% do treino (`sub50`) para treino em GPU
-- `resultados/contagem_classes.csv` — contagem de imagens por classe e conjunto
-- `resultados/verificacao_imagens.csv` — imagens fora do padrão RGB 256×256
-- `resultados/figuras/contagem_classes.png` — gráfico de desbalanceamento das classes
-- `resultados/figuras/mosaico_classes.png` — uma imagem de exemplo por classe
+- `resultados/particao.csv` — partição estratificada: **70% treino / 15% validação / 15% teste**
+- `resultados/checkpoints/` — pesos da melhor e da última época de cada execução (não versionar)
+- `resultados/historicos/` — histórico de treino por época (.csv)
+- `resultados/tabelas/` — tabelas A1 a A6 (.csv)
+- `resultados/figuras/` — todas as figuras (.png)
+- `resultados/predicoes/` — probabilidades de validação e teste (.npz)
 
 ## ⚙️ Configuração
 
