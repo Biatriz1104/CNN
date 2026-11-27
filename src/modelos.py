@@ -1,6 +1,7 @@
 '''Fábrica de modelos (as 3 consagradas + a topologia própria) e documentação da FolhaNet.'''
 import pandas as pd
 import torch
+import torch.nn as nn
 from torchinfo import summary
 from torchvision import models
 
@@ -13,10 +14,14 @@ from .utils import display
 # ------------------------------------------------------------------
 # 4.1 Fábrica de modelos
 # ------------------------------------------------------------------
-def criar_modelo(nome, n_classes=None):
-    '''Cria o modelo `nome` com pesos ALEATÓRIOS e `n_classes` saídas (padrão: K).'''
+def criar_modelo(nome, n_classes=None, pretreinado=False):
+    '''Cria o modelo `nome` com `n_classes` saídas (padrão: K).
+    pretreinado=False: pesos ALEATÓRIOS (Exp. 1 e 3; também usado para carregar checkpoints).
+    pretreinado=True : pesos oficiais da ImageNet-1k, com a saída trocada (Exp. 2).'''
     if n_classes is None:
         n_classes = bd.K
+    if pretreinado:
+        return _criar_pretreinado_imagenet(nome, n_classes)
     if nome == 'resnet18':
         return models.resnet18(weights=None, num_classes=n_classes)
     if nome == 'vgg16_bn':
@@ -29,6 +34,26 @@ def criar_modelo(nome, n_classes=None):
     if nome == 'folhanet':
         return FolhaNet(n_classes)
     raise ValueError(f'Modelo desconhecido: {nome}')
+
+def _criar_pretreinado_imagenet(nome, n_classes):
+    '''Carrega a rede com 1.000 classes e pesos IMAGENET1K_V1 e só então troca a(s) saída(s).
+    Nenhuma camada é congelada: a rede inteira é ajustada.'''
+    if nome == 'resnet18':
+        modelo = models.resnet18(weights=models.ResNet18_Weights.IMAGENET1K_V1)
+        modelo.fc = nn.Linear(modelo.fc.in_features, n_classes)
+    elif nome == 'vgg16_bn':
+        modelo = models.vgg16_bn(weights=models.VGG16_BN_Weights.IMAGENET1K_V1)
+        modelo.classifier[6] = nn.Linear(modelo.classifier[6].in_features, n_classes)
+    elif nome == 'inception_v3':
+        # Com pesos, o padrão do torchvision é transform_input=True. Mantemos False para que o
+        # pré-processamento seja IDÊNTICO ao do Exp. 1 (normalização da ImageNet).
+        modelo = models.inception_v3(weights=models.Inception_V3_Weights.IMAGENET1K_V1,
+                                     transform_input=False)
+        modelo.fc = nn.Linear(modelo.fc.in_features, n_classes)
+        modelo.AuxLogits.fc = nn.Linear(modelo.AuxLogits.fc.in_features, n_classes)
+    else:
+        raise ValueError(f'Não há pesos da ImageNet admitidos para: {nome}')
+    return modelo
 
 def contar_parametros(modelo):
     '''Número de parâmetros treináveis.'''

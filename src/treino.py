@@ -84,11 +84,14 @@ def salvar_atomico(objeto, caminho):
     torch.save(objeto, tmp)
     os.replace(tmp, caminho)
 
-def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, paciencia=None):
-    '''Treina `nome_modelo` do zero e devolve um resumo da execução.
+def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, paciencia=None,
+                   pretreinado=False):
+    '''Treina `nome_modelo` (do zero ou com ajuste fino da ImageNet) e devolve um resumo da execução.
     - Se a execução já terminou (concluido.json), apenas devolve o resumo.
     - Se existe ultimo.pt, RETOMA da última época salva.'''
-    lr = LR if lr is None else lr
+    if lr is None:
+        lr = LR_AJUSTE if pretreinado else LR
+    pesos_iniciais = 'ImageNet-1k' if pretreinado else 'aleatórios'
     max_epocas = MAX_EPOCAS if max_epocas is None else max_epocas
     paciencia = PACIENCIA if paciencia is None else paciencia
     run_id = f'{experimento}_{nome_modelo}_s{semente}'
@@ -101,13 +104,13 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
         return json.loads(arq_fim.read_text())
 
     print(f'\n{"=" * 70}\n▶ {run_id} | {NOMES_EXIBICAO.get(nome_modelo, nome_modelo)} | '
-          f'entrada {TAMANHO_ENTRADA[nome_modelo]} | LR {lr}\n{"=" * 70}')
+            f'entrada {TAMANHO_ENTRADA[nome_modelo]} | pesos {pesos_iniciais} | LR {lr}\n{"=" * 70}')
     definir_sementes(semente)
     loader_treino, gerador = bd.criar_loader_treino(TAMANHO_ENTRADA[nome_modelo], semente)
     loader_val = bd.criar_loader_avaliacao(bd.df_val, TAMANHO_ENTRADA[nome_modelo])
 
     # Modelo, perda, otimizador, escalonador de LR e escalador da precisão mista
-    modelo = criar_modelo(nome_modelo).to(DEVICE, memory_format=torch.channels_last)
+    modelo = criar_modelo(nome_modelo, pretreinado=pretreinado).to(DEVICE, memory_format=torch.channels_last)
     criterio = nn.CrossEntropyLoss()
     otimizador = torch.optim.SGD(modelo.parameters(), lr=lr, momentum=MOMENTO,
                                  nesterov=True, weight_decay=DECAIMENTO_PESOS)
@@ -176,7 +179,7 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
 
     hist = pd.DataFrame(estado['historico'])
     resumo = {'run_id': run_id, 'experimento': experimento, 'rede': nome_modelo, 'semente': semente,
-              'lr': lr, 'melhor_epoca': estado['melhor_epoca'], 'melhor_f1_val': estado['melhor_f1'],
+              'lr': lr, 'pesos_iniciais': pesos_iniciais, 'melhor_epoca': estado['melhor_epoca'], 'melhor_f1_val': estado['melhor_f1'],
               'epocas_treinadas': int(estado['epoca']),
               'parada': 'antecipada' if estado['sem_melhora'] >= paciencia else 'orçamento',
               'tempo_medio_epoca_s': float(hist.tempo_treino_s.mean()),
@@ -204,30 +207,40 @@ def listar_execucoes(apenas_concluidas=True):
                     print(f'⚠ ainda não treinada: {exp}_{rede}_s{s}')
     return execucoes
 
-
 # ------------------------------------------------------------------
-# 6.1 Busca da LR na ResNet-18
+# 6.1 Busca da LR na ResNet-18 (uma para o treino do zero e outra para o ajuste fino)
 # ------------------------------------------------------------------
-def buscar_lr():
-    '''Define a LR usada por treinar_modelo: carrega lr_escolhida.json, faz a busca
+def buscar_lr(pretreinado=False):
+    '''Define a LR usada por treinar_modelo: carrega o .json já salvo, faz a busca
     (se BUSCAR_LR) ou mantém a LR padrão do config.'''
-    global LR
-    ARQ_LR = DIR_SAIDA / 'lr_escolhida.json'
-    if ARQ_LR.exists():
-        LR = json.loads(ARQ_LR.read_text())['lr']
-        print(f'LR carregada de {ARQ_LR.name}: {LR}')
+    global LR, LR_AJUSTE
+    sufixo = '_ajuste' if pretreinado else ''
+    grade = GRADE_LR_AJUSTE if pretreinado else GRADE_LR
+    arq_lr = DIR_SAIDA / f'lr_escolhida{sufixo}.json'
+    tipo = 'ajuste fino' if pretreinado else 'treino do zero'
+
+    if arq_lr.exists():
+        lr = json.loads(arq_lr.read_text(encoding='utf-8'))['lr']
+        print(f'LR ({tipo}) carregada de {arq_lr.name}: {lr}')
     elif BUSCAR_LR:
-        resultados_busca = []
-        for lr_teste in GRADE_LR:
-            r = treinar_modelo('resnet18', f'buscaLR{lr_teste:g}', SEMENTE_PRINCIPAL, lr=lr_teste,
-                               max_epocas=EPOCAS_BUSCA, paciencia=EPOCAS_BUSCA)
-            resultados_busca.append({'lr': lr_teste, 'melhor_f1_val': r['melhor_f1_val']})
-        tab_busca = pd.DataFrame(resultados_busca)
-        tab_busca.to_csv(DIR_TAB / 'busca_lr.csv', index=False)
+        resultados = []
+        for lr_teste in grade:
+            r = treinar_modelo('resnet18', f'buscaLR{sufixo}{lr_teste:g}', SEMENTE_PRINCIPAL, lr=lr_teste,
+                               max_epocas=EPOCAS_BUSCA, paciencia=EPOCAS_BUSCA, pretreinado=pretreinado)
+            resultados.append({'lr': lr_teste, 'melhor_f1_val': r['melhor_f1_val']})
+        tab_busca = pd.DataFrame(resultados)
+        tab_busca.to_csv(DIR_TAB / f'busca_lr{sufixo}.csv', index=False)
         display(tab_busca)
-        LR = float(tab_busca.loc[tab_busca.melhor_f1_val.idxmax(), 'lr'])
-        ARQ_LR.write_text(json.dumps({'lr': LR, 'grade': GRADE_LR, 'epocas_por_config': EPOCAS_BUSCA,
-                                      'rede': 'resnet18', 'criterio': 'F1 macro de validação'}, indent=2))
-        print(f'LR escolhida: {LR}')
+        lr = float(tab_busca.loc[tab_busca.melhor_f1_val.idxmax(), 'lr'])
+        arq_lr.write_text(json.dumps({'lr': lr, 'grade': grade, 'epocas_por_config': EPOCAS_BUSCA,
+                                      'rede': 'resnet18', 'criterio': 'F1 macro de validação'}, indent=2),
+                          encoding='utf-8')
+        print(f'LR ({tipo}) escolhida: {lr}')
     else:
-        print(f'Sem busca: usando a LR padrão = {LR} (declarar no relatório).')
+        lr = LR_AJUSTE if pretreinado else LR
+        print(f'Sem busca ({tipo}): usando a LR padrão = {lr} (declarar no relatório).')
+
+    if pretreinado:
+        LR_AJUSTE = lr
+    else:
+        LR = lr

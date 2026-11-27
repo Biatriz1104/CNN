@@ -11,7 +11,7 @@ import torch
 # --- Modo de execução -------------------------------------------------
 # True roda o pipeline inteiro com ~10% dos dados e 2 épocas, só para conferir
 # que nada quebra. Para os resultados oficiais, use False.
-MODO_RAPIDO = False
+MODO_RAPIDO = os.environ.get('PP02_RAPIDO') == '1'
 
 # Pelo protocolo (Seção 5), o TESTE é usado UMA única vez, com os modelos já
 # congelados, e nenhuma decisão pode ser revista depois de olhar para ele.
@@ -19,7 +19,7 @@ MODO_RAPIDO = False
 #   True  -> as análises finais usam o TESTE (o modelo final continua sendo escolhido
 #            pela validação). No projeto completo, o ideal é liberar o teste só
 #            quando os 8 modelos (Exp. 1 a 4) estiverem prontos.
-LIBERAR_TESTE = True
+LIBERAR_TESTE = False
 
 # --- Protocolo experimental (IDÊNTICO para todas as redes) -------------
 SEMENTE_PARTICAO   = 42    # semente fixa da partição 70/15/15
@@ -37,17 +37,24 @@ CLIP_GRAD        = 5.0     # limita a norma do gradiente (evita explosões no in
 PESO_AUX_INCEPTION = 0.4   # peso da perda do classificador auxiliar da InceptionV3 (valor do artigo original)
 
 # --- Busca de hiperparâmetros (orçamento DECLARADO) --------------------
-BUSCAR_LR   = False                  # True: calibra a LR na ResNet-18 e a transfere para as demais redes
+BUSCAR_LR   =  True                 # True: calibra a LR na ResNet-18 e a transfere para as demais redes
 GRADE_LR    = [0.003, 0.01, 0.03]    # 3 configurações...
 EPOCAS_BUSCA = 5                     # ...de 5 épocas cada, na ResNet-18, semente 42 (≈ 15 épocas de GPU)
+
+# Ajuste fino (pesos pré-treinados): usa o mesmo escalonamento (aquecimento + cosseno);
+# muda só a LR, em geral menor para não destruir as características já aprendidas.
+LR_AJUSTE       = 0.001                    # usada se BUSCAR_LR = False
+GRADE_LR_AJUSTE = [0.0003, 0.001, 0.003]   # 3 configurações, ResNet-18, semente 42
 
 # --- Experimentos: rede -> lista de sementes ----------------------------
 # ResNet-18 e topologia própria: 3 sementes; VGG-16 e InceptionV3: 1 semente (protocolo, item 8).
 # A ordem importa: as redes baratas vêm primeiro, e a VGG-16, de longe a mais cara, fica por último.
 EXPERIMENTOS = {
     'exp1': {'resnet18': [42, 43, 44], 'inception_v3': [42], 'vgg16_bn': [42]},
+    'exp2': {'resnet18': [42, 43, 44], 'inception_v3': [42], 'vgg16_bn': [42]},
     'exp3': {'folhanet': [42, 43, 44]},
 }
+
 SEMENTE_PRINCIPAL = 42
 
 # Resolução de entrada de cada rede. A InceptionV3 foi projetada para 299×299;
@@ -76,6 +83,9 @@ if MODO_RAPIDO:
     MAX_EPOCAS, PACIENCIA, EPOCAS_AQUECIMENTO = 2, 2, 1
     EXPERIMENTOS = {e: {r: [SEMENTE_PRINCIPAL] for r in redes} for e, redes in EXPERIMENTOS.items()}
     N_BOOTSTRAP, GRADE_LR, EPOCAS_BUSCA = 100, [0.01], 1
+    GRADE_LR_AJUSTE = [0.001]
+
+
 
 assert MODO_RAPIDO or FRACAO_TREINO >= 0.5, 'O enunciado só permite subamostrar até 50% do treino.'
 

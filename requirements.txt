@@ -1,5 +1,5 @@
-torch>=2.2
-torchvision>=0.17
+torch>=2.3
+torchvision>=0.18
 numpy
 pandas
 matplotlib

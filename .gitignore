@@ -1,10 +1,19 @@
-dados/
-checkpoints/
+# ambientes virtuais
+/venv/
+/.venv/
+
+# base de dados (não versionar)
+/dados/
+dados
+
+# pesos treinados (não versionar)
 *.pt
 *.pth
+*.tmp
+
+# testes e arquivos temporários
+/resultados_modo_rapido/
+/teste
+_original
 __pycache__/
 .ipynb_checkpoints/
-/teste
-/venv
-dados
-_original
