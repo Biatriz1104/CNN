@@ -28,9 +28,12 @@ def criar_modelo(nome, n_classes=None, pretreinado=False):
         return models.vgg16_bn(weights=None, num_classes=n_classes)
     if nome == 'inception_v3':
         # aux_logits=True: mantém o classificador auxiliar (também com 38 saídas).
-        # transform_input=False: a normalização já foi feita pelas nossas transformações.
+        # transform_input=True: MESMA arquitetura do Exp. 2 (ver _criar_pretreinado_imagenet).
+        # É só uma conta fixa dentro da rede, sem pesos; numa rede aleatória não muda nada de
+        # relevante, mas garante que o Exp. 1 e o Exp. 2 usem exatamente o mesmo modelo e que
+        # os checkpoints do Exp. 2 sejam recarregados corretamente na análise.
         return models.inception_v3(weights=None, num_classes=n_classes, aux_logits=True,
-                                   transform_input=False, init_weights=True)
+                                   transform_input=True, init_weights=True)
     if nome == 'folhanet':
         return FolhaNet(n_classes)
     raise ValueError(f'Modelo desconhecido: {nome}')
@@ -45,10 +48,13 @@ def _criar_pretreinado_imagenet(nome, n_classes):
         modelo = models.vgg16_bn(weights=models.VGG16_BN_Weights.IMAGENET1K_V1)
         modelo.classifier[6] = nn.Linear(modelo.classifier[6].in_features, n_classes)
     elif nome == 'inception_v3':
-        # Com pesos, o padrão do torchvision é transform_input=True. Mantemos False para que o
-        # pré-processamento seja IDÊNTICO ao do Exp. 1 (normalização da ImageNet).
+        # Os pesos oficiais da InceptionV3 foram treinados (no TensorFlow) com pixels em [-1, 1],
+        # e não com a normalização da ImageNet. transform_input=True converte, dentro da rede,
+        # a nossa entrada normalizada pela ImageNet para essa escala. Com False, a rede
+        # pré-treinada receberia entradas numa escala diferente da do seu treino original.
+        # O pré-processamento do lado de fora continua IDÊNTICO em todos os experimentos.
         modelo = models.inception_v3(weights=models.Inception_V3_Weights.IMAGENET1K_V1,
-                                     transform_input=False)
+                                     transform_input=True)
         modelo.fc = nn.Linear(modelo.fc.in_features, n_classes)
         modelo.AuxLogits.fc = nn.Linear(modelo.AuxLogits.fc.in_features, n_classes)
     else:

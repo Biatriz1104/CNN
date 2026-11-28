@@ -1,0 +1,13 @@
+camada,saída (C×H×W),parâmetros
+tronco.0 (conv 3×3),32×112×112,928
+tronco.1 (conv 3×3),32×112×112,9280
+"estágio 1, bloco 1 (sep. 3×3)",64×56×56,9632
+"estágio 1, bloco 2 (sep. 3×3)",64×56×56,9856
+"estágio 2, bloco 1 (sep. 3×3)",128×28×28,35648
+"estágio 2, bloco 2 (sep. 3×3)",128×28×28,36096
+"estágio 3, bloco 1 (sep. 3×3)",256×14×14,136832
+"estágio 3, bloco 2 (sep. 3×3)",256×14×14,137728
+"estágio 4, bloco 1 (sep. 3×3)",512×7×7,535808
+"estágio 4, bloco 2 (sep. 3×3)",512×7×7,537600
+pooling global (média),512×1×1,0
+densa + softmax,38,19494
