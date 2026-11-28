@@ -1,10 +1,14 @@
 '''Topologia própria da equipe (Experimentos 3 e 4): FolhaNet.
 
 Decisões (justificadas no relatório):
-  D1 Tronco reduz só 2× (224 -> 112): preserva lesões pequenas.
+  D1 Tronco: conv 3×3 comum com passo 2 (224 -> 112) + conv separável 3×3 (barata em 112×112).
+     A 2ª redução (112 -> 56) é feita pela depthwise com passo 2 do 1º bloco, uma redução
+     APRENDIDA, no lugar do max-pooling da ResNet-18 (fixo, sem pesos). Resoluções dos
+     estágios iguais às da ResNet-18: 56, 28, 14, 7.
   D2 Bloco residual com 2 convoluções separáveis em profundidade: poucos parâmetros (celular)
      e atalho que estabiliza o treino do zero.
-  D3 Larguras 64 -> 128 -> 256 -> 512 (1,47 M parâmetros, 13% da ResNet-18; limite: 5 M).
+  D3 Larguras 64 -> 128 -> 256 -> 512 (1,46 M parâmetros e 0,245 GMACs, ~13% da ResNet-18;
+     limite: 5 M).
   D4 Kernel 3×3 em todas as convoluções depthwise.
   D5 Profundidade 2, 2, 2, 2 blocos por estágio.
   D6 Atalho com redução: média 2×2 + conv 1×1 (não descarta pixels).
@@ -97,11 +101,13 @@ class FolhaNet(nn.Module):
         # Permite passar outra configuração (útil para as variações da busca de topologia)
         self.config_estagios = estagios or self.ESTAGIOS
 
-        # Tronco: convoluções COMUNS (com 3 canais de entrada a separável não economiza nada).
-        # Só a primeira tem passo 2: a imagem é reduzida apenas 2× aqui (D1).
+        # Tronco: a 1ª conv é COMUM (com 3 canais de entrada a separável não economiza nada;
+        # é ela que mistura R, G e B) e reduz 224 -> 112. A 2ª é separável (depthwise +
+        # pointwise), como na MobileNetV1: como conv comum ela custava 34% das operações da rede (D1).
         self.tronco = nn.Sequential(
             ConvBNReLU(3, canais_tronco, 3, passo=2),
-            ConvBNReLU(canais_tronco, canais_tronco, 3),
+            ConvBNReLU(canais_tronco, canais_tronco, 3, grupos=canais_tronco),   # depthwise
+            ConvBNReLU(canais_tronco, canais_tronco, 1),                         # pointwise
         )
 
         # Estágios: o 1º bloco de cada estágio usa passo 2 (reduz a resolução e muda os canais);

@@ -1,6 +1,7 @@
 camada,saída (C×H×W),parâmetros
-tronco.0 (conv 3×3),32×112×112,928
-tronco.1 (conv 3×3),32×112×112,9280
+"tronco.0 (conv 3×3, passo 2)",32×112×112,928
+tronco.1 (depthwise 3×3),32×112×112,352
+tronco.2 (pointwise 1×1),32×112×112,1088
 "estágio 1, bloco 1 (sep. 3×3)",64×56×56,9632
 "estágio 1, bloco 2 (sep. 3×3)",64×56×56,9856
 "estágio 2, bloco 1 (sep. 3×3)",128×28×28,35648

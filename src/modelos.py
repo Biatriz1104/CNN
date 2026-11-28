@@ -119,8 +119,9 @@ def documentar_folhanet():
             linhas.append({'camada': nome, 'saída (C×H×W)': '×'.join(map(str, saida.shape[1:])),
                            'parâmetros': contar_parametros(modulo)})
         return gancho
-    for i, m in enumerate(folhanet.tronco):
-        ganchos.append(m.register_forward_hook(registrar(f'tronco.{i} (conv 3×3)')))
+    rotulos_tronco = ['conv 3×3, passo 2', 'depthwise 3×3', 'pointwise 1×1']
+    for i, (m, rotulo) in enumerate(zip(folhanet.tronco, rotulos_tronco)):
+        ganchos.append(m.register_forward_hook(registrar(f'tronco.{i} ({rotulo})')))
     for e, estagio in enumerate(folhanet.estagios):
         for b, bloco in enumerate(estagio):
             k = folhanet.config_estagios[e][2]
