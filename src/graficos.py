@@ -143,6 +143,29 @@ def comparacao_curvas(EXECUCOES):
 
 
 # ------------------------------------------------------------------
+# 10.7 A2: F1 macro de validação por época, do zero × pré-treinada, uma arquitetura por painel
+# ------------------------------------------------------------------
+def curvas_transferencia(EXECUCOES, pares):
+    '''Mostra se o pré-treinamento muda mais o ponto de partida/velocidade ou o resultado final.'''
+    if not pares:
+        return
+    fig, axes = plt.subplots(1, len(pares), figsize=(5.2 * len(pares), 4.3), squeeze=False)
+    estilos = {42: '-', 43: '--', 44: ':'}
+    for ax, (e_zero, e_pre, rede) in zip(axes[0], pares):
+        for exp, cor, rotulo in ((e_zero, '#7f7f7f', 'do zero'), (e_pre, CORES_REDE[rede], 'pré-treinada')):
+            for ex in EXECUCOES:
+                if ex['experimento'] == exp and ex['rede'] == rede:
+                    h = pd.read_csv(DIR_HIST / f'{ex["run_id"]}.csv')
+                    ax.plot(h.epoca, h.f1_val, color=cor, ls=estilos.get(ex['semente'], '-'),
+                            label=f'{rotulo} ({exp}) s{ex["semente"]}')
+                    ax.plot(ex['melhor_epoca'], ex['melhor_f1_val'], 'o', color=cor, ms=6)
+        ax.set_title(f'{NOMES_EXIBICAO[rede]}: {e_zero} × {e_pre}')
+        ax.set_xlabel('época'); ax.set_ylabel('F1 macro (validação)'); ax.legend(fontsize=7)
+    fig.suptitle('A2: valor da transferência (pontos = melhor época de cada execução)')
+    plt.tight_layout(); salvar_figura(fig, '05b_transferencia_curvas'); plt.show()
+
+
+# ------------------------------------------------------------------
 # 10.5 Gráfico de barras: métricas por rede (média ± dp entre sementes)
 # ------------------------------------------------------------------
 def metricas_por_rede(tab_exec, ordem, CONJ, melhor_rede_nome):

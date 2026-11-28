@@ -46,6 +46,23 @@ EPOCAS_BUSCA = 5                     # ...de 5 épocas cada, na ResNet-18, semen
 LR_AJUSTE       = 0.001                    # usada se BUSCAR_LR = False
 GRADE_LR_AJUSTE = [0.0003, 0.001, 0.003]   # 3 configurações, ResNet-18, semente 42
 
+# --- Busca da topologia própria (item 4.1.4): variações da FolhaNet ---------
+# Cada variação muda UMA decisão da versão base (ver topologia.py):
+#   D5 profundidade (rasa), D3 larguras (larga), D4 kernel depthwise (kernel5).
+# Formato de 'estagios': (canais de saída, nº de blocos, kernel depthwise) por estágio.
+# Orçamento DECLARADO: 4 variações × 5 épocas, semente 42, LR do treino do zero.
+# Escolha pela F1 macro de validação (protocolo do Exp. 3); empate -> menos parâmetros.
+# A vencedora é usada SEM alteração nos Exp. 3 e 4 (só a camada de saída muda no Exp. 4).
+BUSCAR_TOPOLOGIA = True
+EPOCAS_VARIACAO  = 5
+VARIACOES_FOLHANET = {
+    'base':    {'estagios': [(64, 2, 3), (128, 2, 3), (256, 2, 3), (512, 2, 3)]},
+    'rasa':    {'estagios': [(64, 1, 3), (128, 1, 3), (256, 1, 3), (512, 1, 3)]},   # D5: 1 bloco/estágio
+    'larga':   {'estagios': [(96, 2, 3), (192, 2, 3), (384, 2, 3), (768, 2, 3)]},   # D3: 1,5× os canais
+    'kernel5': {'estagios': [(64, 2, 5), (128, 2, 5), (256, 2, 5), (512, 2, 5)]},   # D4: depthwise 5×5
+}
+TOPOLOGIA_PADRAO = 'base'   # usada se BUSCAR_TOPOLOGIA = False
+
 # --- Experimentos: rede -> lista de sementes ----------------------------
 # ResNet-18 e topologia própria: 3 sementes; VGG-16 e InceptionV3: 1 semente (protocolo, item 8).
 # A ordem importa: as redes baratas vêm primeiro, e a VGG-16, de longe a mais cara, fica por último.
@@ -53,7 +70,18 @@ EXPERIMENTOS = {
     'exp1': {'resnet18': [42, 43, 44], 'inception_v3': [42], 'vgg16_bn': [42]},
     'exp2': {'resnet18': [42, 43, 44], 'inception_v3': [42], 'vgg16_bn': [42]},
     'exp3': {'folhanet': [42, 43, 44]},
+    'exp4': {'folhanet': [42, 43, 44]},   # ajuste fino a partir do pré-treino no Tiny ImageNet
 }
+
+# --- Pré-treino da equipe (Exp. 4): FolhaNet no Tiny ImageNet --------------
+# 100 mil imagens 64×64 em 200 classes (subconjunto da ImageNet). Pré-treinamos UMA vez
+# (semente principal) em 64×64 nativo; o ajuste fino no PlantVillage é feito em 224×224.
+# LIMITAÇÃO a declarar: a escala dos objetos no pré-treino é ~3,5× menor que no ajuste fino.
+TAM_PRETREINO         = 64     # resolução nativa do Tiny ImageNet (sem ampliar)
+TAM_LOTE_PRETREINO    = 128
+EPOCAS_PRETREINO      = 20     # orçamento fixo (sem parada antecipada)
+AQUECIMENTO_PRETREINO = 2
+LR_PRETREINO          = 0.05   # SGD Nesterov, mesmo momento e weight decay do protocolo
 
 SEMENTE_PRINCIPAL = 42
 
@@ -84,6 +112,9 @@ if MODO_RAPIDO:
     EXPERIMENTOS = {e: {r: [SEMENTE_PRINCIPAL] for r in redes} for e, redes in EXPERIMENTOS.items()}
     N_BOOTSTRAP, GRADE_LR, EPOCAS_BUSCA = 100, [0.01], 1
     GRADE_LR_AJUSTE = [0.001]
+    EPOCAS_PRETREINO, AQUECIMENTO_PRETREINO = 1, 1
+    EPOCAS_VARIACAO = 1
+    VARIACOES_FOLHANET = {k: VARIACOES_FOLHANET[k] for k in ('base', 'rasa')}
 
 
 
@@ -103,6 +134,9 @@ RAIZ = Path(__file__).resolve().parent.parent          # pasta do projeto
 # Para guardar a base em outro lugar: variável de ambiente PP02_DADOS
 DIR_REPO  = Path(os.environ.get('PP02_DADOS', RAIZ / 'dados')) / 'PlantVillage-Dataset'
 DIR_DADOS = DIR_REPO / 'raw' / 'color'
+# Tiny ImageNet (Exp. 4): baixado automaticamente na primeira execução
+URL_TINY = 'https://cs231n.stanford.edu/tiny-imagenet-200.zip'
+DIR_TINY = Path(os.environ.get('PP02_DADOS', RAIZ / 'dados')) / 'tiny-imagenet-200'
 
 # ------------------------------------------------------------------
 # 0.4 Pastas de saída (no Google Drive, para sobreviver a quedas da sessão)

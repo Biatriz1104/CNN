@@ -68,9 +68,12 @@ def ic_bootstrap_f1(y, probs, n=N_BOOTSTRAP, semente=SEMENTE_PRINCIPAL):
 # ------------------------------------------------------------------
 # 10.4 Média ± desvio padrão entre sementes
 # ------------------------------------------------------------------
-def media_dp(serie):
+def media_dp(serie, casas=4):
     '''"0.9876 ± 0.0012" com 2+ sementes; só a média com 1 semente.'''
-    return f'{serie.mean():.4f} ± {serie.std(ddof=1):.4f}' if len(serie) > 1 else f'{serie.mean():.4f}'
+    serie = pd.Series(serie, dtype=float)
+    if len(serie) > 1:
+        return f'{serie.mean():.{casas}f} ± {serie.std(ddof=1):.{casas}f}'
+    return f'{serie.mean():.{casas}f}'
 
 
 # ------------------------------------------------------------------

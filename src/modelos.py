@@ -1,4 +1,6 @@
 '''Fábrica de modelos (as 3 consagradas + a topologia própria) e documentação da FolhaNet.'''
+import json
+
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -12,12 +14,35 @@ from .utils import display
 
 
 # ------------------------------------------------------------------
+# Versão da FolhaNet em uso (escolhida pela busca de topologia, item 4.1.4)
+# ------------------------------------------------------------------
+_CONFIG_FOLHANET = None
+
+def definir_config_folhanet(config):
+    '''Fixa a versão da FolhaNet usada por criar_modelo (chamada por treino.buscar_topologia).'''
+    global _CONFIG_FOLHANET
+    _CONFIG_FOLHANET = config
+
+def config_folhanet():
+    '''Versão da FolhaNet em uso: a definida nesta execução; senão a salva em
+    topologia_escolhida.json (ex.: na análise); senão a versão padrão do config.'''
+    global _CONFIG_FOLHANET
+    if _CONFIG_FOLHANET is None:
+        arq = DIR_SAIDA / 'topologia_escolhida.json'
+        if not arq.exists():
+            return VARIACOES_FOLHANET.get(TOPOLOGIA_PADRAO, {})   # sem cache: a busca ainda pode rodar
+        _CONFIG_FOLHANET = json.loads(arq.read_text(encoding='utf-8'))['config']
+    return _CONFIG_FOLHANET
+
+
+# ------------------------------------------------------------------
 # 4.1 Fábrica de modelos
 # ------------------------------------------------------------------
-def criar_modelo(nome, n_classes=None, pretreinado=False):
+def criar_modelo(nome, n_classes=None, pretreinado=False, config=None):
     '''Cria o modelo `nome` com `n_classes` saídas (padrão: K).
     pretreinado=False: pesos ALEATÓRIOS (Exp. 1 e 3; também usado para carregar checkpoints).
-    pretreinado=True : pesos oficiais da ImageNet-1k, com a saída trocada (Exp. 2).'''
+    pretreinado=True : pesos oficiais da ImageNet-1k, com a saída trocada (Exp. 2).
+    config: só para a FolhaNet; None = versão em uso (config_folhanet()).'''
     if n_classes is None:
         n_classes = bd.K
     if pretreinado:
@@ -35,7 +60,7 @@ def criar_modelo(nome, n_classes=None, pretreinado=False):
         return models.inception_v3(weights=None, num_classes=n_classes, aux_logits=True,
                                    transform_input=True, init_weights=True)
     if nome == 'folhanet':
-        return FolhaNet(n_classes)
+        return FolhaNet(n_classes, **(config if config is not None else config_folhanet()))
     raise ValueError(f'Modelo desconhecido: {nome}')
 
 def _criar_pretreinado_imagenet(nome, n_classes):
@@ -61,6 +86,15 @@ def _criar_pretreinado_imagenet(nome, n_classes):
         raise ValueError(f'Não há pesos da ImageNet admitidos para: {nome}')
     return modelo
 
+def carregar_pretreino(modelo, caminho):
+    '''Copia para `modelo` os pesos de um pré-treino próprio (Exp. 4), exceto a camada densa
+    final, que tem outro nº de classes (200 no Tiny ImageNet) e fica com a inicialização aleatória.'''
+    estado = torch.load(caminho, map_location='cpu', weights_only=True)
+    estado = {k: v for k, v in estado.items() if not k.startswith('classificador.')}
+    faltando, inesperadas = modelo.load_state_dict(estado, strict=False)
+    assert not inesperadas and all(k.startswith('classificador.') for k in faltando),         f'Pesos incompatíveis: faltando={faltando}, inesperadas={inesperadas}'
+    return modelo
+
 def contar_parametros(modelo):
     '''Número de parâmetros treináveis.'''
     return sum(p.numel() for p in modelo.parameters() if p.requires_grad)
@@ -70,7 +104,7 @@ def contar_parametros(modelo):
 # 4.3 Documentação da FolhaNet: tabela camada a camada, parâmetros e campo receptivo
 # ------------------------------------------------------------------
 def documentar_folhanet():
-    folhanet = FolhaNet(bd.K).to(DEVICE)
+    folhanet = criar_modelo('folhanet').to(DEVICE)       # versão em uso (após a busca de topologia)
     n_par_folhanet = contar_parametros(folhanet)
     assert n_par_folhanet <= 5_000_000, 'A topologia própria excede 5 M parâmetros!'
 
@@ -89,7 +123,7 @@ def documentar_folhanet():
         ganchos.append(m.register_forward_hook(registrar(f'tronco.{i} (conv 3×3)')))
     for e, estagio in enumerate(folhanet.estagios):
         for b, bloco in enumerate(estagio):
-            k = FolhaNet.ESTAGIOS[e][2]
+            k = folhanet.config_estagios[e][2]
             ganchos.append(bloco.register_forward_hook(registrar(f'estágio {e+1}, bloco {b+1} (sep. {k}×{k})')))
     ganchos.append(folhanet.pool.register_forward_hook(registrar('pooling global (média)')))
     ganchos.append(folhanet.classificador.register_forward_hook(registrar('densa + softmax')))
@@ -105,7 +139,7 @@ def documentar_folhanet():
     rf, salto = campo_receptivo(folhanet)
     print(f'FolhaNet: {n_par_folhanet:,} parâmetros ({n_par_folhanet / contar_parametros(criar_modelo("resnet18")):.0%} da ResNet-18)')
     print(f'Campo receptivo teórico final: {rf}×{rf} pixels (salto acumulado = {salto}); '
-          f'cobre toda a imagem de 224×224.')
+          + ('cobre toda a imagem de 224×224.' if rf >= 224 else f'NÃO cobre a imagem inteira (224×224).'))
     print('Resoluções diferentes também funcionam:',
           [tuple(folhanet(torch.zeros(1, 3, s, s).to(DEVICE)).shape) for s in (64, 224, 299)])
     del folhanet

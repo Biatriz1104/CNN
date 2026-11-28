@@ -9,7 +9,7 @@ Projeto de Machine Learning que classifica doenças em folhas de plantas com red
 | 1 | ResNet-18, VGG-16 (BN), InceptionV3 | aleatórios | implementado |
 | 2 | ResNet-18, VGG-16 (BN), InceptionV3 | ImageNet-1k | implementado |
 | 3 | FolhaNet (própria) | aleatórios | treino implementado; variações pendentes |
-| 4 | FolhaNet (própria) | pré-treino da equipe | pendente |
+| 4 | FolhaNet (própria) | pré-treino da equipe (Tiny ImageNet, 64×64) | implementado |
 
 **Sementes:** a partição usa a semente 42. ResNet-18 e FolhaNet são treinadas com 42, 43 e 44; VGG-16 e InceptionV3, com 42.
 
@@ -25,6 +25,7 @@ Projeto de Machine Learning que classifica doenças em folhas de plantas com red
 │   ├── topologia.py         # FolhaNet
 │   ├── modelos.py           # criação e documentação dos modelos
 │   ├── treino.py            # treino, checkpoints e busca da taxa de aprendizado
+│   ├── pretreino.py         # download do Tiny ImageNet e pré-treino da FolhaNet (Exp. 4)
 │   ├── verificar.py         # teste de GPU e memória
 │   ├── metricas.py          # métricas, ROC, bootstrap, McNemar e tempo
 │   ├── graficos.py          # figuras
@@ -67,7 +68,17 @@ Para um teste curto, acrescente `--rapido` às etapas `dados` ou `treino`. Esses
 
 O treino retoma do último checkpoint salvo se for interrompido.
 
-> As etapas `analise` e `tudo` ainda precisam de ajustes para os quatro experimentos.
+### Buscas feitas antes do treino (rodam sozinhas, uma única vez)
+
+| Busca | Quando roda | Arquivo gerado |
+|---|---|---|
+| LR do treino do zero (ResNet-18, 3 valores × 5 épocas) | `exp1`, `exp3` ou `exp4` | `lr_escolhida.json` |
+| LR do ajuste fino (ResNet-18 ImageNet, 3 valores × 5 épocas) | `exp2` ou `exp4` | `lr_escolhida_ajuste.json` |
+| Variações da FolhaNet (4 variações × 5 épocas) | `exp3` ou `exp4` | `topologia_escolhida.json` |
+
+Se o arquivo já existe, a busca não roda de novo. **Treinando em contas diferentes**, copie esses arquivos (e o `particao.csv`) para a pasta de resultados das outras contas, para que todos usem as mesmas escolhas.
+
+> A etapa `analise` ainda precisa de ajustes para os quatro experimentos (A3 separando os experimentos).
 
 ## 📦 Saídas
 

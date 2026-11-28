@@ -69,10 +69,14 @@ def main():
         modelos.tabela_parametros()             # 4.4
 
     if etapa in ('treino', 'tudo'):
-        if {'exp1', 'exp3'} & set(escolhidos):
+        # O Exp. 4 também precisa da LR do zero: ela é usada na busca da topologia
+        if {'exp1', 'exp3', 'exp4'} & set(escolhidos):
             treino.buscar_lr()                  # 6.1: treino do zero
-        if 'exp2' in escolhidos:
-            treino.buscar_lr(pretreinado=True)  # 6.1: ajuste fino
+        if {'exp2', 'exp4'} & set(escolhidos):
+            treino.buscar_lr(pretreinado=True)  # 6.1: ajuste fino (a mesma LR vale para o Exp. 4)
+        if {'exp3', 'exp4'} & set(escolhidos):
+            treino.buscar_topologia()           # 6.2: variações da FolhaNet (item 4.1.4)
+            modelos.documentar_folhanet()       # 4.3: tabela camada a camada da versão escolhida
         for exp in selecionados:
             print(f'\n### {exp.NOME.upper()}: {exp.DESCRICAO}')
             exp.rodar()

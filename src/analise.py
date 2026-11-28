@@ -11,7 +11,7 @@ from tqdm.auto import tqdm
 from .config import *
 from . import dados as bd
 from . import graficos
-from .experimentos import exp1, exp3
+from .experimentos import exp1, exp2, exp3, exp4
 from .metricas import (METRICAS, ROTULOS_MET, calcular_metricas, ic_bootstrap_f1, media_dp,
                        medir_tempo_predicao, tabela_por_classe, teste_mcnemar, tipo_confusao)
 from .modelos import criar_modelo
@@ -126,6 +126,94 @@ def tabela_por_rede(tab_exec, CONJUNTOS, MELHOR):
             .apply(lambda r: ['background-color: #c8f7c5; font-weight: bold' if r.Rede == melhor_rede_nome else ''
                               for _ in r], axis=1))
     return melhor_rede_nome
+
+
+# ------------------------------------------------------------------
+# 10.7 Valor da transferência de aprendizado  [A2]
+# ------------------------------------------------------------------
+# Cada par isola o efeito do pré-treinamento numa arquitetura: (exp. do zero, exp. pré-treinado, rede)
+PARES_TRANSFERENCIA = [(exp1.NOME, exp2.NOME, 'resnet18'),
+                       (exp1.NOME, exp2.NOME, 'inception_v3'),
+                       (exp1.NOME, exp2.NOME, 'vgg16_bn'),
+                       (exp3.NOME, exp4.NOME, 'folhanet')]
+FRAC_CONVERGENCIA = 0.99   # "convergiu" = 1ª época com F1 val >= 99% da melhor F1 val da execução
+
+def convergencia(execucao):
+    '''F1 de validação na 1ª época e 1ª época em que a F1 de validação chega a
+    FRAC_CONVERGENCIA da melhor F1 da própria execução (velocidade de convergência).'''
+    h = pd.read_csv(DIR_HIST / f'{execucao["run_id"]}.csv')
+    alvo = FRAC_CONVERGENCIA * h.f1_val.max()
+    return {'f1_epoca1': float(h.f1_val.iloc[0]),
+            'epoca_convergencia': int(h.loc[h.f1_val >= alvo, 'epoca'].iloc[0]),
+            'melhor_epoca': execucao['melhor_epoca']}
+
+def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
+    '''A2: ganho de F1 macro (pré-treinada - do zero) por arquitetura, McNemar na semente
+    principal e número de épocas até a melhor validação / até convergir.'''
+    linhas, linhas_mcnemar, pares_ok = [], [], []
+    ids = {ex['run_id'] for ex in EXECUCOES}
+    for e_zero, e_pre, rede in PARES_TRANSFERENCIA:
+        g_zero = tab_exec[(tab_exec.experimento == e_zero) & (tab_exec.rede == rede)]
+        g_pre = tab_exec[(tab_exec.experimento == e_pre) & (tab_exec.rede == rede)]
+        if g_zero.empty or g_pre.empty:
+            print(f'⚠ A2: faltam execuções de {NOMES_EXIBICAO[rede]} em {e_zero} ou {e_pre}; par ignorado.')
+            continue
+        pares_ok.append((e_zero, e_pre, rede))
+        linha = {'Rede': NOMES_EXIBICAO[rede], 'comparação': f'{e_zero} → {e_pre}',
+                 'sementes': f'{g_zero.semente.nunique()} × {g_pre.semente.nunique()}'}
+
+        # (a) Desempenho final: F1 macro (média ± dp entre sementes) e ganho absoluto
+        for conj in CONJUNTOS:
+            f_zero = g_zero[g_zero.conjunto == conj].f1_macro
+            f_pre = g_pre[g_pre.conjunto == conj].f1_macro
+            linha[f'F1 {conj} (do zero)'] = media_dp(f_zero)
+            linha[f'F1 {conj} (pré-treinada)'] = media_dp(f_pre)
+            linha[f'ganho F1 {conj}'] = f_pre.mean() - f_zero.mean()
+            # ganho relativo no ERRO: quanto da F1 que faltava (1 - F1) o pré-treino recuperou
+            linha[f'redução do erro (1-F1) {conj}'] = 1 - (1 - f_pre.mean()) / max(1e-12, 1 - f_zero.mean())
+
+        # (b) Velocidade de convergência
+        for rotulo, exp in (('do zero', e_zero), ('pré-treinada', e_pre)):
+            conv = pd.DataFrame([convergencia(ex) for ex in EXECUCOES
+                                 if ex['experimento'] == exp and ex['rede'] == rede])
+            linha[f'F1 val época 1 ({rotulo})'] = media_dp(conv.f1_epoca1)
+            linha[f'épocas até {FRAC_CONVERGENCIA:.0%} da melhor F1 ({rotulo})'] = media_dp(conv.epoca_convergencia, 1)
+            linha[f'melhor época ({rotulo})'] = media_dp(conv.melhor_epoca, 1)
+        linhas.append(linha)
+
+        # (c) McNemar: mesmas imagens, semente principal (A = do zero, B = pré-treinada)
+        par = (f'{e_zero}_{rede}_s{SEMENTE_PRINCIPAL}', f'{e_pre}_{rede}_s{SEMENTE_PRINCIPAL}')
+        if set(par) <= ids:
+            linhas_mcnemar.append({'Rede': NOMES_EXIBICAO[rede], 'conjunto': CONJ,
+                                   **teste_mcnemar(PRED, par[0], par[1], CONJ)})
+
+    if not linhas:
+        print('A2: treine pelo menos um par (Exp. 1 e 2, ou Exp. 3 e 4) para medir a transferência.')
+        return None
+    tab_a2 = pd.DataFrame(linhas)
+    tab_a2.to_csv(DIR_TAB / 'A2_valor_transferencia.csv', index=False)
+    display(Markdown('### A2: valor da transferência de aprendizado (pré-treinada − do zero)'))
+    fmt = {c: '{:+.4f}' for c in tab_a2.columns if c.startswith('ganho')}
+    fmt.update({c: '{:.1%}' for c in tab_a2.columns if c.startswith('redução')})
+    display(tab_a2.style.format(fmt))
+
+    if linhas_mcnemar:
+        tab_mc = pd.DataFrame(linhas_mcnemar)
+        tab_mc.to_csv(DIR_TAB / 'A2_mcnemar_transferencia.csv', index=False)
+        aviso = '' if CONJ == 'teste' else ' ⚠ ainda na VALIDAÇÃO: o protocolo pede o TESTE (LIBERAR_TESTE = True)'
+        display(Markdown(f'### A2: McNemar do zero × pré-treinada, semente {SEMENTE_PRINCIPAL}, '
+                         f'conjunto {CONJ}{aviso}'))
+        display(tab_mc.style.format({'estatística': '{:.3f}', 'p-valor': '{:.4g}'}))
+
+    # Leitura rápida: o ganho é o mesmo para todas? Pesa mais no final ou na convergência?
+    col_ganho = f'ganho F1 {CONJ}'
+    for _, r in tab_a2.iterrows():
+        print(f'  {r.Rede:20s} ganho F1 ({CONJ}) = {r[col_ganho]:+.4f} | melhor época: '
+              f'{r["melhor época (do zero)"]} → {r["melhor época (pré-treinada)"]} | F1 val na época 1: '
+              f'{r["F1 val época 1 (do zero)"]} → {r["F1 val época 1 (pré-treinada)"]}')
+
+    graficos.curvas_transferencia(EXECUCOES, pares_ok)
+    return tab_a2
 
 
 # ------------------------------------------------------------------
@@ -381,6 +469,9 @@ def rodar_analise():
     ordem = [r for r in ['resnet18', 'inception_v3', 'vgg16_bn', 'folhanet'] if r in tab_exec.rede.unique()]
     graficos.metricas_por_rede(tab_exec, ordem, CONJ, melhor_rede_nome)
     relatorios_classificacao(EXECUCOES, PRED, CONJ)
+
+    # A2: valor da transferência (Exp. 1 → 2 em cada consagrada; Exp. 3 → 4 na FolhaNet)
+    valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ)
 
     # 11 A3: desempenho × custo
     tab_custo = tabela_custo(ordem, EXECUCOES, tab_exec, CONJ)

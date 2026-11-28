@@ -13,7 +13,7 @@ from tqdm.auto import tqdm
 
 from .config import *
 from . import dados as bd
-from .modelos import criar_modelo, contar_parametros
+from .modelos import carregar_pretreino, criar_modelo, contar_parametros, definir_config_folhanet
 from .utils import definir_sementes, display
 
 
@@ -85,13 +85,22 @@ def salvar_atomico(objeto, caminho):
     os.replace(tmp, caminho)
 
 def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, paciencia=None,
-                   pretreinado=False):
-    '''Treina `nome_modelo` (do zero ou com ajuste fino da ImageNet) e devolve um resumo da execução.
+                   pretreinado=False, pesos=None, nome_pesos=None, config=None):
+    '''Treina `nome_modelo` (do zero ou com ajuste fino) e devolve um resumo da execução.
+    - pretreinado=True: pesos oficiais da ImageNet-1k (Exp. 2).
+    - pesos=<caminho>: pesos de um pré-treino próprio (Exp. 4); `nome_pesos` descreve a origem.
+    - config: variação da FolhaNet (só na busca de topologia); None = versão em uso.
     - Se a execução já terminou (concluido.json), apenas devolve o resumo.
     - Se existe ultimo.pt, RETOMA da última época salva.'''
+    ajuste_fino = pretreinado or pesos is not None
     if lr is None:
-        lr = LR_AJUSTE if pretreinado else LR
-    pesos_iniciais = 'ImageNet-1k' if pretreinado else 'aleatórios'
+        lr = LR_AJUSTE if ajuste_fino else LR
+    if pretreinado:
+        pesos_iniciais = 'ImageNet-1k'
+    elif pesos is not None:
+        pesos_iniciais = nome_pesos or 'pré-treino próprio'
+    else:
+        pesos_iniciais = 'aleatórios'
     max_epocas = MAX_EPOCAS if max_epocas is None else max_epocas
     paciencia = PACIENCIA if paciencia is None else paciencia
     run_id = f'{experimento}_{nome_modelo}_s{semente}'
@@ -110,7 +119,10 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
     loader_val = bd.criar_loader_avaliacao(bd.df_val, TAMANHO_ENTRADA[nome_modelo])
 
     # Modelo, perda, otimizador, escalonador de LR e escalador da precisão mista
-    modelo = criar_modelo(nome_modelo, pretreinado=pretreinado).to(DEVICE, memory_format=torch.channels_last)
+    modelo = criar_modelo(nome_modelo, pretreinado=pretreinado, config=config)
+    if pesos is not None:
+        carregar_pretreino(modelo, pesos)
+    modelo = modelo.to(DEVICE, memory_format=torch.channels_last)
     criterio = nn.CrossEntropyLoss()
     otimizador = torch.optim.SGD(modelo.parameters(), lr=lr, momentum=MOMENTO,
                                  nesterov=True, weight_decay=DECAIMENTO_PESOS)
@@ -244,3 +256,43 @@ def buscar_lr(pretreinado=False):
         LR_AJUSTE = lr
     else:
         LR = lr
+
+# ------------------------------------------------------------------
+# 6.2 Busca da topologia própria: variações da FolhaNet (item 4.1.4)
+# ------------------------------------------------------------------
+def buscar_topologia():
+    '''Treina cada variação de VARIACOES_FOLHANET por EPOCAS_VARIACAO épocas (semente principal,
+    LR do treino do zero) e escolhe a de maior F1 macro de validação. A escolha fica em
+    topologia_escolhida.json e passa a ser a FolhaNet dos Exp. 3 e 4 (e da análise).
+    Se o .json já existe, só o carrega. Chame depois de buscar_lr().'''
+    arq = DIR_SAIDA / 'topologia_escolhida.json'
+    if arq.exists():
+        escolha = json.loads(arq.read_text(encoding='utf-8'))
+        print(f'Topologia (FolhaNet) carregada de {arq.name}: versão "{escolha["nome"]}"')
+    elif BUSCAR_TOPOLOGIA:
+        resultados = []
+        for nome, cfg in VARIACOES_FOLHANET.items():
+            n_par = contar_parametros(criar_modelo('folhanet', config=cfg))
+            assert n_par <= 5_000_000, f'A variação {nome} excede 5 M parâmetros ({n_par:,})'
+            r = treinar_modelo('folhanet', f'varTopo_{nome}', SEMENTE_PRINCIPAL,
+                               max_epocas=EPOCAS_VARIACAO, paciencia=EPOCAS_VARIACAO, config=cfg)
+            resultados.append({'variacao': nome, 'estagios (canais, blocos, kernel)': str(cfg['estagios']),
+                               'parametros': n_par, 'melhor_f1_val': r['melhor_f1_val'],
+                               'melhor_epoca': r['melhor_epoca'],
+                               'tempo_medio_epoca_s': r['tempo_medio_epoca_s']})
+        tab_topo = pd.DataFrame(resultados)
+        tab_topo.to_csv(DIR_TAB / 'busca_topologia.csv', index=False)
+        display(tab_topo)
+        # maior F1 macro de validação; em empate, a de menos parâmetros (rede pensada para celular)
+        vencedora = tab_topo.sort_values(['melhor_f1_val', 'parametros'], ascending=[False, True]).iloc[0]
+        escolha = {'nome': vencedora['variacao'], 'config': VARIACOES_FOLHANET[vencedora['variacao']],
+                   'parametros': int(vencedora['parametros']), 'variacoes': list(VARIACOES_FOLHANET),
+                   'epocas_por_config': EPOCAS_VARIACAO, 'semente': SEMENTE_PRINCIPAL, 'lr': LR,
+                   'criterio': 'F1 macro de validação (Exp. 3); empate: menos parâmetros'}
+        arq.write_text(json.dumps(escolha, indent=2, ensure_ascii=False), encoding='utf-8')
+        print(f'Topologia escolhida: "{escolha["nome"]}" ({escolha["parametros"]:,} parâmetros)')
+    else:
+        escolha = {'nome': TOPOLOGIA_PADRAO, 'config': VARIACOES_FOLHANET[TOPOLOGIA_PADRAO]}
+        print(f'Sem busca de topologia: usando a versão "{TOPOLOGIA_PADRAO}" (declarar no relatório).')
+    definir_config_folhanet(escolha['config'])
+    return escolha
