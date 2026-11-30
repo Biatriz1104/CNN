@@ -141,13 +141,22 @@ def curvas_roc(y, probs):
 # ------------------------------------------------------------------
 # 13.3 Tipo de cada confusão
 # ------------------------------------------------------------------
+# Tipos de confusão, do mais ao menos grave para um aplicativo de diagnóstico.
+# A direção importa: deixar passar uma doença (doença -> sadia) é diferente de um alarme falso.
+TIPOS_CONFUSAO = ['mesma cultura: doença → sadia (não detectada)',
+                  'mesma cultura: sadia → doença (alarme falso)',
+                  'mesma cultura: doença × doença',
+                  'entre culturas']
+
 def tipo_confusao(real, predita):
     cult_r, cult_p = bd.separar_classe(real)[0], bd.separar_classe(predita)[0]
     if cult_r != cult_p:
-        return 'entre culturas'
-    if bd.eh_sadia(real) or bd.eh_sadia(predita):
-        return 'mesma cultura: doença × sadia'
-    return 'mesma cultura: doença × doença'
+        return TIPOS_CONFUSAO[3]
+    if not bd.eh_sadia(real) and bd.eh_sadia(predita):
+        return TIPOS_CONFUSAO[0]
+    if bd.eh_sadia(real) and not bd.eh_sadia(predita):
+        return TIPOS_CONFUSAO[1]
+    return TIPOS_CONFUSAO[2]
 
 
 # ------------------------------------------------------------------

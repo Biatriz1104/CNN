@@ -109,8 +109,9 @@ def documentar_folhanet():
     assert n_par_folhanet <= 5_000_000, 'A topologia própria excede 5 M parâmetros!'
 
     # Resumo detalhado (formato de saída e nº de parâmetros por camada) via torchinfo
-    print(summary(folhanet, input_size=(1, 3, 224, 224), col_names=('output_size', 'num_params'),
-                  depth=3, verbose=0))
+    estat = summary(folhanet, input_size=(1, 3, 224, 224), col_names=('output_size', 'num_params'),
+                    depth=3, verbose=0)
+    print(estat)
 
     # Tabela compacta (bloco a bloco) para o relatório, com ganchos (hooks) de forward
     linhas, ganchos = [], []
@@ -138,7 +139,16 @@ def documentar_folhanet():
     display(tabela_folhanet)
 
     rf, salto = campo_receptivo(folhanet)
-    print(f'FolhaNet: {n_par_folhanet:,} parâmetros ({n_par_folhanet / contar_parametros(criar_modelo("resnet18")):.0%} da ResNet-18)')
+    n_par_resnet = contar_parametros(criar_modelo('resnet18'))
+    # Resumo da versão em uso, em arquivo (o relatório exige o campo receptivo final)
+    arq_topo = DIR_SAIDA / 'topologia_escolhida.json'
+    versao = json.loads(arq_topo.read_text(encoding='utf-8'))['nome'] if arq_topo.exists() else TOPOLOGIA_PADRAO
+    pd.DataFrame([{'versão': versao, 'parâmetros': n_par_folhanet,
+                   '% da ResNet-18': n_par_folhanet / n_par_resnet,
+                   'MACs (224×224, G)': estat.total_mult_adds / 1e9,
+                   'campo receptivo (px)': rf, 'salto acumulado (px)': salto,
+                   'cobre 224×224': rf >= 224}]).to_csv(DIR_TAB / 'folhanet_resumo.csv', index=False)
+    print(f'FolhaNet: {n_par_folhanet:,} parâmetros ({n_par_folhanet / n_par_resnet:.0%} da ResNet-18)')
     print(f'Campo receptivo teórico final: {rf}×{rf} pixels (salto acumulado = {salto}); '
           + ('cobre toda a imagem de 224×224.' if rf >= 224 else f'NÃO cobre a imagem inteira (224×224).'))
     print('Resoluções diferentes também funcionam:',

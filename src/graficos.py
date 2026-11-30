@@ -1,4 +1,5 @@
 '''Todas as figuras do projeto (salvas em DIR_FIG para o relatório e os slides).'''
+import math
 import warnings
 
 import matplotlib.pyplot as plt
@@ -23,6 +24,14 @@ warnings.filterwarnings('ignore', category=UserWarning)
 def salvar_figura(fig, nome):
     '''Salva a figura em PNG na pasta de figuras (para o relatório e os slides).'''
     fig.savefig(DIR_FIG / f'{nome}.png', dpi=150, bbox_inches='tight')
+
+
+# Experimentos com pesos pré-treinados: aparecem tracejados / hachurados / com triângulo
+EXPS_PRETREINADOS = {'exp2', 'exp4'}
+
+def rotulo_modelo(exp, rede, quebra=False):
+    '''Ex.: ("exp2", "resnet18") -> "ResNet-18 (Exp. 2)".'''
+    return f'{NOMES_EXIBICAO[rede]}{chr(10) if quebra else " "}(Exp. {exp.replace("exp", "")})'
 
 
 # ------------------------------------------------------------------
@@ -128,18 +137,46 @@ def plotar_curvas(execucao):
 # 9.2 Todas as redes juntas: F1 macro de validação por época
 # ------------------------------------------------------------------
 def comparacao_curvas(EXECUCOES):
-    fig, ax = plt.subplots(1, 2, figsize=(16, 5))
-    estilos = {42: '-', 43: '--', 44: ':'}
+    '''Cor = rede; linha cheia = do zero, tracejada = pré-treinada; uma curva por semente,
+    com uma única entrada de legenda por modelo (experimento + rede).'''
+    fig, ax = plt.subplots(1, 2, figsize=(16, 5.5))
+    na_legenda = set()
     for ex in EXECUCOES:
         h = pd.read_csv(DIR_HIST / f'{ex["run_id"]}.csv')
-        kw = dict(color=CORES_REDE[ex['rede']], ls=estilos.get(ex['semente'], '-'),
-                  label=f'{NOMES_EXIBICAO[ex["rede"]]} s{ex["semente"]}')
+        chave = (ex['experimento'], ex['rede'])
+        kw = dict(color=CORES_REDE[ex['rede']], alpha=0.85, lw=1.4,
+                  ls='--' if ex['experimento'] in EXPS_PRETREINADOS else '-',
+                  label=rotulo_modelo(*chave) if chave not in na_legenda else None)
+        na_legenda.add(chave)
         ax[0].plot(h.epoca, h.f1_val, **kw)
         ax[1].plot(h.epoca, h.perda_val, **kw)
     ax[0].set_title('F1 macro de validação'); ax[1].set_title('Perda de validação'); ax[1].set_yscale('log')
     for a in ax:
         a.set_xlabel('época'); a.legend(fontsize=8, ncol=2)
+    fig.suptitle('Todas as execuções (cheia = do zero, tracejada = pré-treinada; uma curva por semente)')
     plt.tight_layout(); salvar_figura(fig, '04_comparacao_curvas'); plt.show()
+
+
+# ------------------------------------------------------------------
+# 9.3 Pré-treino do Exp. 4 no Tiny ImageNet
+# ------------------------------------------------------------------
+def curvas_pretreino(h, resumo):
+    '''Perda e acurácia (treino × validação) do pré-treino; top-1 e top-5 na validação da base de origem.'''
+    melhor = resumo['melhor_epoca']
+    fig, ax = plt.subplots(1, 2, figsize=(13, 4.3))
+    ax[0].plot(h.epoca, h.perda_treino, 'o-', label='treino')
+    ax[0].plot(h.epoca, h.perda_val, 's-', label='validação')
+    ax[0].set_title('Perda (entropia cruzada)')
+    ax[1].plot(h.epoca, h.acc_treino, 'o-', label='acurácia treino')
+    ax[1].plot(h.epoca, h.top1_val, 's-', label='top-1 validação')
+    ax[1].plot(h.epoca, h.top5_val, 'D-', label='top-5 validação')
+    ax[1].set_title('Acurácia')
+    for a in ax:
+        a.axvline(melhor, color='green', ls='--', lw=1.5, label=f'melhor época ({melhor})')
+        a.set_xlabel('época'); a.legend(fontsize=8)
+    fig.suptitle(f'Pré-treino da FolhaNet: {resumo["base"]} ({resumo["n_classes"]} classes, '
+                 f'{resumo["resolucao"]}×{resumo["resolucao"]}); top-1 val = {resumo["melhor_top1_val"]:.4f}')
+    plt.tight_layout(); salvar_figura(fig, '14_pretreino_tiny_imagenet'); plt.show()
 
 
 # ------------------------------------------------------------------
@@ -168,20 +205,28 @@ def curvas_transferencia(EXECUCOES, pares):
 # ------------------------------------------------------------------
 # 10.5 Gráfico de barras: métricas por rede (média ± dp entre sementes)
 # ------------------------------------------------------------------
-def metricas_por_rede(tab_exec, ordem, CONJ, melhor_rede_nome):
-    fig, axes = plt.subplots(1, len(METRICAS), figsize=(20, 4.5), sharey=False)
+def metricas_por_rede(tab_exec, ordem, CONJ, melhor):
+    '''Uma barra por MODELO (experimento + rede), média ± dp entre sementes.
+    ordem: lista de (experimento, rede); melhor: (experimento, rede) de maior F1 macro de validação.'''
+    fig, axes = plt.subplots(1, len(METRICAS), figsize=(len(METRICAS) * (1.4 + 0.55 * len(ordem)), 5.5))
     dados = tab_exec[tab_exec.conjunto == CONJ]
+    indice = pd.MultiIndex.from_tuples(ordem, names=['experimento', 'rede'])
+    rotulos = [rotulo_modelo(e, r, quebra=True) for e, r in ordem]
     for ax, m in zip(axes, METRICAS):
-        estat = dados.groupby('rede')[m].agg(['mean', 'std']).reindex(ordem).fillna(0)
-        cores = [CORES_REDE[r] for r in ordem]
-        barras = ax.bar([NOMES_EXIBICAO[r] for r in ordem], estat['mean'], yerr=estat['std'],
-                        color=cores, capsize=5, edgecolor=['black' if NOMES_EXIBICAO[r] == melhor_rede_nome else 'none'
-                                                           for r in ordem], linewidth=2.5)
+        estat = dados.groupby(['experimento', 'rede'])[m].agg(['mean', 'std']).reindex(indice).fillna(0)
+        barras = ax.bar(range(len(ordem)), estat['mean'], yerr=estat['std'], capsize=4,
+                        color=[CORES_REDE[r] for _, r in ordem],
+                        edgecolor=['black' if k == melhor else 'white' for k in ordem], linewidth=2)
+        for b, (e, _) in zip(barras, ordem):
+            if e in EXPS_PRETREINADOS:
+                b.set_hatch('//')
         for b, v in zip(barras, estat['mean']):
-            ax.text(b.get_x() + b.get_width() / 2, v, f'{v:.4f}', ha='center', va='bottom', fontsize=8)
+            ax.text(b.get_x() + b.get_width() / 2, v, f'{v:.4f}', ha='center', va='bottom', fontsize=7, rotation=90)
         lo = max(0, estat['mean'].min() - 3 * max(estat['std'].max(), 0.005))
-        ax.set_ylim(lo, 1.0); ax.set_title(ROTULOS_MET[m]); ax.tick_params(axis='x', rotation=30)
-    fig.suptitle(f'Métricas por rede no conjunto de {CONJ} (contorno preto = melhor rede pela validação)')
+        ax.set_ylim(lo, 1.0); ax.set_title(ROTULOS_MET[m])
+        ax.set_xticks(range(len(ordem))); ax.set_xticklabels(rotulos, rotation=90, fontsize=8)
+    fig.suptitle(f'Métricas por modelo no conjunto de {CONJ} (hachurado = pré-treinado; '
+                 f'contorno preto = melhor modelo pela validação)')
     plt.tight_layout(); salvar_figura(fig, '05_metricas_por_rede'); plt.show()
 
 
@@ -197,10 +242,15 @@ def f1_vs_tempo(tab_custo, CONJ):
     fig, axes = plt.subplots(1, len(cols_tempo), figsize=(8 * len(cols_tempo), 5.5), squeeze=False)
     for ax, col in zip(axes[0], cols_tempo):
         for _, r in tab_custo.iterrows():
+            pre = r.experimento in EXPS_PRETREINADOS
             ax.scatter(r[col], r[f'F1 macro ({CONJ})'], s=60 + 8 * r['parâmetros (M)'], color=CORES_REDE[r.rede],
-                       alpha=0.75, edgecolor='black')
-            ax.annotate(f"{r.Rede}\n{r['parâmetros (M)']:.1f} M par.", (r[col], r[f'F1 macro ({CONJ})']),
-                        textcoords='offset points', xytext=(10, -5), fontsize=9)
+                       marker='^' if pre else 'o', alpha=0.75, edgecolor='black')
+            ax.annotate(f"{rotulo_modelo(r.experimento, r.rede)}\n{r['parâmetros (M)']:.1f} M par.",
+                        (r[col], r[f'F1 macro ({CONJ})']), textcoords='offset points', xytext=(10, -5), fontsize=8)
+        # legenda só do formato do marcador (a cor e o rótulo já dizem a rede)
+        ax.scatter([], [], marker='o', color='gray', edgecolor='black', label='do zero (Exp. 1 e 3)')
+        ax.scatter([], [], marker='^', color='gray', edgecolor='black', label='pré-treinada (Exp. 2 e 4)')
+        ax.legend(fontsize=8, loc='lower right')
         ax.set_xscale('log'); ax.set_xlabel(f'{col} (escala log)'); ax.set_ylabel(f'F1 macro ({CONJ})')
         ax.set_title('Desempenho × custo de predição: o canto superior esquerdo é o ideal')
     plt.tight_layout(); salvar_figura(fig, '06_f1_vs_tempo_predicao'); plt.show()
@@ -242,15 +292,22 @@ def matrizes_por_rede(EXECUCOES, PRED, tab_exec, MELHOR_RUN, CONJ):
     K = bd.K
     execs_principais = [ex for ex in EXECUCOES if ex['semente'] == SEMENTE_PRINCIPAL]
     n = len(execs_principais)
-    fig, axes = plt.subplots(1, n, figsize=(6.2 * n, 6), squeeze=False)
-    for ax, ex in zip(axes[0], execs_principais):
+    if n == 0:
+        return
+    ncols = min(4, n)                                  # grade de até 4 colunas (8 modelos -> 2 × 4)
+    nrows = math.ceil(n / ncols)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5.2 * ncols, 5.6 * nrows), squeeze=False)
+    for ax in axes.flat[n:]:
+        ax.axis('off')
+    for ax, ex in zip(axes.flat, execs_principais):
         d = PRED[(ex['run_id'], CONJ)]
         cm = confusion_matrix(d['y'], d['probs'].argmax(1), labels=np.arange(K), normalize='true')
         # escala log nas cores: deixa visíveis os erros pequenos fora da diagonal
         sns.heatmap(np.clip(cm, 1e-3, 1), ax=ax, cmap='magma_r', cbar=False, square=True,
                     norm=LogNorm(1e-3, 1), xticklabels=False, yticklabels=False)
         f1 = tab_exec[(tab_exec.run_id == ex['run_id']) & (tab_exec.conjunto == CONJ)].f1_macro.iloc[0]
-        ax.set_title(f'{NOMES_EXIBICAO[ex["rede"]]}\nF1 macro = {f1:.4f}' + ('  ★' if ex['run_id'] == MELHOR_RUN else ''))
+        ax.set_title(f'{rotulo_modelo(ex["experimento"], ex["rede"])}\nF1 macro = {f1:.4f}'
+                     + ('  ★' if ex['run_id'] == MELHOR_RUN else ''))
         ax.set_xlabel('predita'); ax.set_ylabel('real')
     fig.suptitle(f'Matrizes de confusão normalizadas por linha ({CONJ}; cor em escala log)')
     plt.tight_layout(); salvar_figura(fig, '08_matrizes_confusao_por_rede'); plt.show()
@@ -282,8 +339,8 @@ def matriz_modelo_final(cm_norm, MELHOR, CONJ):
 # 13.3 Distribuição de TODOS os erros por tipo
 # ------------------------------------------------------------------
 def tipos_de_erro(resumo_tipos):
-    fig, ax = plt.subplots(figsize=(8, 3))
-    resumo_tipos.plot.barh(ax=ax, color=['#4c72b0', '#dd8452', '#c44e52'])
+    fig, ax = plt.subplots(figsize=(9, 3.4))
+    resumo_tipos.plot.barh(ax=ax, color=['#c44e52', '#dd8452', '#4c72b0', '#8172b3'][:len(resumo_tipos)])
     for i, v in enumerate(resumo_tipos):
         ax.text(v, i, f' {v} ({v / max(1, resumo_tipos.sum()):.0%})', va='center')
     ax.set_xlabel('nº de erros'); ax.set_title('Tipos de erro do modelo final')
