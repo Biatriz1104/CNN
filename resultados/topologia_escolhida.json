@@ -1,0 +1,38 @@
+{
+  "nome": "kernel5",
+  "config": {
+    "estagios": [
+      [
+        64,
+        2,
+        5
+      ],
+      [
+        128,
+        2,
+        5
+      ],
+      [
+        256,
+        2,
+        5
+      ],
+      [
+        512,
+        2,
+        5
+      ]
+    ]
+  },
+  "parametros": 1514822,
+  "variacoes": [
+    "base",
+    "rasa",
+    "larga",
+    "kernel5"
+  ],
+  "epocas_por_config": 5,
+  "semente": 42,
+  "lr": 0.03,
+  "criterio": "F1 macro de validação (Exp. 3); empate: menos parâmetros"
+}

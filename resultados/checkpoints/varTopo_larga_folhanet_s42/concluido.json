@@ -1,0 +1,17 @@
+{
+  "run_id": "varTopo_larga_folhanet_s42",
+  "experimento": "varTopo_larga",
+  "rede": "folhanet",
+  "semente": 42,
+  "lr": 0.03,
+  "pesos_iniciais": "aleat\u00f3rios",
+  "melhor_epoca": 5,
+  "melhor_f1_val": 0.9641147858352968,
+  "epocas_treinadas": 5,
+  "parada": "or\u00e7amento",
+  "tempo_medio_epoca_s": 329.32346243858336,
+  "tempo_total_min": 32.743039377530415,
+  "mem_gpu_max_mb": 1540.3603515625,
+  "n_parametros": 3231622,
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU"
+}

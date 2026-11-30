@@ -2,13 +2,13 @@ camada,saída (C×H×W),parâmetros
 "tronco.0 (conv 3×3, passo 2)",32×112×112,928
 tronco.1 (depthwise 3×3),32×112×112,352
 tronco.2 (pointwise 1×1),32×112×112,1088
-"estágio 1, bloco 1 (sep. 3×3)",64×56×56,9632
-"estágio 1, bloco 2 (sep. 3×3)",64×56×56,9856
-"estágio 2, bloco 1 (sep. 3×3)",128×28×28,35648
-"estágio 2, bloco 2 (sep. 3×3)",128×28×28,36096
-"estágio 3, bloco 1 (sep. 3×3)",256×14×14,136832
-"estágio 3, bloco 2 (sep. 3×3)",256×14×14,137728
-"estágio 4, bloco 1 (sep. 3×3)",512×7×7,535808
-"estágio 4, bloco 2 (sep. 3×3)",512×7×7,537600
+"estágio 1, bloco 1 (sep. 5×5)",64×56×56,11168
+"estágio 1, bloco 2 (sep. 5×5)",64×56×56,11904
+"estágio 2, bloco 1 (sep. 5×5)",128×28×28,38720
+"estágio 2, bloco 2 (sep. 5×5)",128×28×28,40192
+"estágio 3, bloco 1 (sep. 5×5)",256×14×14,142976
+"estágio 3, bloco 2 (sep. 5×5)",256×14×14,145920
+"estágio 4, bloco 1 (sep. 5×5)",512×7×7,548096
+"estágio 4, bloco 2 (sep. 5×5)",512×7×7,553984
 pooling global (média),512×1×1,0
 densa + softmax,38,19494

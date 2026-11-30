@@ -1,0 +1,17 @@
+{
+  "run_id": "exp1_vgg16_bn_s42",
+  "experimento": "exp1",
+  "rede": "vgg16_bn",
+  "semente": 42,
+  "lr": 0.03,
+  "pesos_iniciais": "aleat\u00f3rios",
+  "melhor_epoca": 27,
+  "melhor_f1_val": 0.9952852305505818,
+  "epocas_treinadas": 30,
+  "parada": "or\u00e7amento",
+  "tempo_medio_epoca_s": 1247.4776435772578,
+  "tempo_total_min": 733.4895845691364,
+  "mem_gpu_max_mb": 6784.8115234375,
+  "n_parametros": 134424678,
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU"
+}

@@ -1,0 +1,17 @@
+{
+  "run_id": "buscaLR0.03_resnet18_s42",
+  "experimento": "buscaLR0.03",
+  "rede": "resnet18",
+  "semente": 42,
+  "lr": 0.03,
+  "pesos_iniciais": "aleat\u00f3rios",
+  "melhor_epoca": 5,
+  "melhor_f1_val": 0.9764547841154727,
+  "epocas_treinadas": 5,
+  "parada": "or\u00e7amento",
+  "tempo_medio_epoca_s": 171.2663691997528,
+  "tempo_total_min": 19.658606839179992,
+  "mem_gpu_max_mb": 904.89892578125,
+  "n_parametros": 11196006,
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU"
+}
