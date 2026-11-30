@@ -1,0 +1,17 @@
+{
+  "run_id": "exp2_inception_v3_s42",
+  "experimento": "exp2",
+  "rede": "inception_v3",
+  "semente": 42,
+  "lr": 0.003,
+  "pesos_iniciais": "ImageNet-1k",
+  "melhor_epoca": 16,
+  "melhor_f1_val": 0.9972126871063847,
+  "epocas_treinadas": 22,
+  "parada": "antecipada",
+  "tempo_medio_epoca_s": 479.6443381634626,
+  "tempo_total_min": 203.84071767727534,
+  "mem_gpu_max_mb": 3612.34716796875,
+  "n_parametros": 24450348,
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU"
+}

@@ -1,0 +1,17 @@
+{
+  "run_id": "exp2_resnet18_s43",
+  "experimento": "exp2",
+  "rede": "resnet18",
+  "semente": 43,
+  "lr": 0.003,
+  "pesos_iniciais": "ImageNet-1k",
+  "melhor_epoca": 16,
+  "melhor_f1_val": 0.9955591374069069,
+  "epocas_treinadas": 22,
+  "parada": "antecipada",
+  "tempo_medio_epoca_s": 171.354188951579,
+  "tempo_total_min": 85.57906411091487,
+  "mem_gpu_max_mb": 905.14892578125,
+  "n_parametros": 11196006,
+  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU"
+}
