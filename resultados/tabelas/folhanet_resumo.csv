@@ -1,0 +1,2 @@
+versão,parâmetros,% da ResNet-18,"MACs (224×224, G)",campo receptivo (px),salto acumulado (px),cobre 224×224
+kernel5,1514822,0.1353002133082101,0.265780646,847,32,True
