@@ -1,0 +1,38 @@
+{
+  "run_id": "pretreino_tiny_folhanet_s42",
+  "base": "Tiny ImageNet",
+  "n_classes": 200,
+  "config_folhanet": {
+    "estagios": [
+      [
+        64,
+        2,
+        5
+      ],
+      [
+        128,
+        2,
+        5
+      ],
+      [
+        256,
+        2,
+        5
+      ],
+      [
+        512,
+        2,
+        5
+      ]
+    ]
+  },
+  "resolucao": 64,
+  "lr": 0.05,
+  "epocas": 20,
+  "melhor_epoca": 20,
+  "melhor_top1_val": 0.5096,
+  "top5_val_na_melhor": 0.7634,
+  "tempo_medio_epoca_s": 43.623499584198,
+  "tempo_total_min": 15.571432598431905,
+  "gpu": "Tesla T4"
+}

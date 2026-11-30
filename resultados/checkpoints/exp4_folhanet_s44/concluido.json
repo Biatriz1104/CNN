@@ -1,0 +1,17 @@
+{
+  "run_id": "exp4_folhanet_s44",
+  "experimento": "exp4",
+  "rede": "folhanet",
+  "semente": 44,
+  "lr": 0.003,
+  "pesos_iniciais": "Tiny ImageNet (equipe)",
+  "melhor_epoca": 22,
+  "melhor_f1_val": 0.9949917204192519,
+  "epocas_treinadas": 28,
+  "parada": "antecipada",
+  "tempo_medio_epoca_s": 94.0684198992593,
+  "tempo_total_min": 51.80344053109487,
+  "mem_gpu_max_mb": 1174.54443359375,
+  "n_parametros": 1514822,
+  "gpu": "Tesla T4"
+}

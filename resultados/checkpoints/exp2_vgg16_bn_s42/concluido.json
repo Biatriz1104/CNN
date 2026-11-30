@@ -1,0 +1,17 @@
+{
+  "run_id": "exp2_vgg16_bn_s42",
+  "experimento": "exp2",
+  "rede": "vgg16_bn",
+  "semente": 42,
+  "lr": 0.003,
+  "pesos_iniciais": "ImageNet-1k",
+  "melhor_epoca": 16,
+  "melhor_f1_val": 0.9974837410171616,
+  "epocas_treinadas": 22,
+  "parada": "antecipada",
+  "tempo_medio_epoca_s": 278.34551297534597,
+  "tempo_total_min": 113.39766404231389,
+  "mem_gpu_max_mb": 7564.62451171875,
+  "n_parametros": 134424678,
+  "gpu": "Tesla T4"
+}
