@@ -1,0 +1,17 @@
+{
+  "run_id": "exp3_folhanet_s42",
+  "experimento": "exp3",
+  "rede": "folhanet",
+  "semente": 42,
+  "lr": 0.03,
+  "pesos_iniciais": "aleat\u00f3rios",
+  "melhor_epoca": 28,
+  "melhor_f1_val": 0.9981558299092695,
+  "epocas_treinadas": 30,
+  "parada": "or\u00e7amento",
+  "tempo_medio_epoca_s": 93.42627575397492,
+  "tempo_total_min": 55.15010896921158,
+  "mem_gpu_max_mb": 1180.81884765625,
+  "n_parametros": 1514822,
+  "gpu": "Tesla T4"
+}
