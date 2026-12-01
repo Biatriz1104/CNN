@@ -29,13 +29,10 @@ ORDEM_REDES = ['resnet18', 'inception_v3', 'vgg16_bn', 'folhanet']
 
 
 def nome_modelo(exp, rede):
-    '''Ex.: ("exp2", "resnet18") -> "ResNet-18 (Exp. 2)".'''
     return f'{NOMES_EXIBICAO[rede]} (Exp. {exp.replace("exp", "")})'
 
 
 def ajustar_holm(tab):
-    '''Vários McNemar ao mesmo tempo aumentam a chance de um falso "significativo".
-    Acrescenta o p-valor ajustado por Holm-Bonferroni e a conclusão com ele.'''
     if len(tab) > 1:
         tab['p-valor (Holm)'] = multipletests(tab['p-valor'], method='holm')[1]
         tab['conclusão (Holm, α = 5%)'] = np.where(tab['p-valor (Holm)'] < 0.05, 'diferença significativa',
@@ -44,7 +41,6 @@ def ajustar_holm(tab):
 
 
 def etapa_da_execucao(nome):
-    '''Classifica uma pasta de checkpoint pela etapa do projeto (para somar o tempo de GPU).'''
     if nome.startswith('buscaLR'):
         return 'busca de LR'
     if nome.startswith('varTopo'):
@@ -81,7 +77,6 @@ def resumo_treinamento(EXECUCOES):
 
 
 def resumo_pretreino():
-    '''Base de origem, resolução, épocas, tempo de GPU e acurácia na validação da base de origem.'''
     arq = DIR_CKPT / RUN_PRETREINO / 'concluido.json'
     if not arq.exists():
         print('⚠ Pré-treino do Exp. 4 ainda não concluído: tabela e curvas do pré-treino não geradas.')
@@ -103,7 +98,6 @@ def resumo_pretreino():
 
 
 def obter_predicoes(execucao, conjunto, DADOS_CONJ):
-    '''Carrega (ou calcula e salva) as probabilidades softmax do melhor checkpoint.'''
     arq = DIR_PRED / f'{execucao["run_id"]}_{conjunto}.npz'
     if arq.exists():
         d = np.load(arq)
@@ -141,7 +135,6 @@ def tabela_por_execucao(EXECUCOES, PRED, CONJUNTOS):
     return tab_exec
 
 def escolher_modelo_final(tab_exec, EXECUCOES):
-    '''Escolha do MODELO FINAL: maior F1 macro de VALIDAÇÃO.'''
     val_exec = tab_exec[tab_exec.conjunto == 'val'].set_index('run_id')
     MELHOR_RUN = val_exec.f1_macro.idxmax()
     MELHOR = next(ex for ex in EXECUCOES if ex['run_id'] == MELHOR_RUN)

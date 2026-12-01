@@ -21,14 +21,12 @@ warnings.filterwarnings('ignore', category=UserWarning)
 
 
 def salvar_figura(fig, nome):
-    '''Salva a figura em PNG na pasta de figuras (para o relatório e os slides).'''
     fig.savefig(DIR_FIG / f'{nome}.png', dpi=150, bbox_inches='tight')
 
 
 EXPS_PRETREINADOS = {'exp2', 'exp4'}
 
 def rotulo_modelo(exp, rede, quebra=False):
-    '''Ex.: ("exp2", "resnet18") -> "ResNet-18 (Exp. 2)".'''
     return f'{NOMES_EXIBICAO[rede]}{chr(10) if quebra else " "}(Exp. {exp.replace("exp", "")})'
 
 
@@ -64,7 +62,6 @@ def mosaico_classes(df):
 
 
 def desnormalizar(t):
-    '''Desfaz a normalização da ImageNet para exibir o tensor como imagem.'''
     m = torch.tensor(MEDIA_IMAGENET).view(3, 1, 1)
     s = torch.tensor(DESVIO_IMAGENET).view(3, 1, 1)
     return (t * s + m).clamp(0, 1).permute(1, 2, 0).numpy()
@@ -119,8 +116,6 @@ def plotar_curvas(execucao):
 
 
 def comparacao_curvas(EXECUCOES):
-    '''Cor = rede; linha cheia = do zero, tracejada = pré-treinada; uma curva por semente,
-    com uma única entrada de legenda por modelo (experimento + rede).'''
     fig, ax = plt.subplots(1, 2, figsize=(16, 5.5))
     na_legenda = set()
     for ex in EXECUCOES:
@@ -140,7 +135,6 @@ def comparacao_curvas(EXECUCOES):
 
 
 def curvas_pretreino(h, resumo):
-    '''Perda e acurácia (treino × validação) do pré-treino; top-1 e top-5 na validação da base de origem.'''
     melhor = resumo['melhor_epoca']
     fig, ax = plt.subplots(1, 2, figsize=(13, 4.3))
     ax[0].plot(h.epoca, h.perda_treino, 'o-', label='treino')
@@ -160,7 +154,6 @@ def curvas_pretreino(h, resumo):
 
 
 def curvas_transferencia(EXECUCOES, pares):
-    '''Mostra se o pré-treinamento muda mais o ponto de partida/velocidade ou o resultado final.'''
     if not pares:
         return
     fig, axes = plt.subplots(1, len(pares), figsize=(5.2 * len(pares), 4.3), squeeze=False)
@@ -181,8 +174,6 @@ def curvas_transferencia(EXECUCOES, pares):
 
 
 def metricas_por_rede(tab_exec, ordem, CONJ, melhor):
-    '''Uma barra por MODELO (experimento + rede), média ± dp entre sementes.
-    ordem: lista de (experimento, rede); melhor: (experimento, rede) de maior F1 macro de validação.'''
     fig, axes = plt.subplots(1, len(METRICAS), figsize=(len(METRICAS) * (1.4 + 0.55 * len(ordem)), 5.5))
     dados = tab_exec[tab_exec.conjunto == CONJ]
     indice = pd.MultiIndex.from_tuples(ordem, names=['experimento', 'rede'])
@@ -314,7 +305,6 @@ def vp_fn_fp_por_classe(tab_final, MELHOR, CONJ):
 
 
 def mostrar_vp_fp_fn_vn(c, y, probs, arquivos, n=5, titulo='', semente=SEMENTE_PRINCIPAL):
-    '''Mostra até n exemplos de cada célula da matriz um-contra-todos da classe c.'''
     NOMES_CURTOS, CLASSES = bd.NOMES_CURTOS, bd.CLASSES
     pred = probs.argmax(1)
     pc = probs[:, c]                                  

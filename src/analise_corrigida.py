@@ -80,7 +80,7 @@ def resumo_treinamento(EXECUCOES):
 def resumo_pretreino():
     arq = DIR_CKPT / RUN_PRETREINO / 'concluido.json'
     if not arq.exists():
-        print('⚠ Pré-treino do Exp. 4 ainda não concluído: tabela e curvas do pré-treino não geradas.')
+        print(' Pré-treino do Exp. 4 ainda não concluído: tabela e curvas do pré-treino não geradas.')
         return
     r = json.loads(arq.read_text())
     tab = pd.DataFrame([{'base de origem': r['base'], 'classes': r['n_classes'],
@@ -98,7 +98,6 @@ def resumo_pretreino():
 
 
 def obter_predicoes(execucao, conjunto, DADOS_CONJ):
-    '''Carrega (ou calcula e salva) as probabilidades softmax do melhor checkpoint.'''
     arq = DIR_PRED / f'{execucao["run_id"]}_{conjunto}.npz'
     if arq.exists():
         d = np.load(arq)
@@ -135,7 +134,7 @@ def execucoes_com_checkpoint(EXECUCOES):
             faltantes.append(ex['run_id'])
 
     if faltantes:
-        print('⚠ Execuções concluídas sem melhor.pt foram excluídas das análises de predição:')
+        print('Execuções concluídas sem melhor.pt foram excluídas das análises de predição:')
         for run_id in faltantes:
             print(f'  - {run_id}')
     return disponiveis
@@ -188,7 +187,6 @@ def tabela_por_rede(tab_exec, CONJUNTOS, MELHOR):
         linha['_chave'] = (exp, rede)
         linhas_rede.append(linha)
     tab_rede = pd.DataFrame(linhas_rede)
-    # A "melhor rede" é um MODELO (experimento + rede): a ResNet-18 do Exp. 1 e a do Exp. 2 são modelos diferentes
     i_melhor = tab_rede._f1_val_media.idxmax()
     melhor = tab_rede.loc[i_melhor, '_chave']
     tab_vis = tab_rede.drop(columns=['_f1_val_media', '_chave'])
@@ -263,7 +261,7 @@ def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
     if linhas_mcnemar:
         tab_mc = ajustar_holm(pd.DataFrame(linhas_mcnemar))
         tab_mc.to_csv(DIR_TAB / 'A2_mcnemar_transferencia.csv', index=False)
-        aviso = '' if CONJ == 'teste' else ' ⚠ ainda na VALIDAÇÃO: o protocolo pede o TESTE (LIBERAR_TESTE = True)'
+        aviso = '' if CONJ == 'teste' else '  ainda na VALIDAÇÃO: o protocolo pede o TESTE (LIBERAR_TESTE = True)'
         display(Markdown(f'### A2: McNemar do zero × pré-treinada, semente {SEMENTE_PRINCIPAL}, '
                          f'conjunto {CONJ}{aviso}'))
         display(tab_mc.style.format({'estatística': '{:.3f}', 'p-valor': '{:.4g}', 'p-valor (Holm)': '{:.4g}'}))
@@ -290,8 +288,6 @@ def relatorios_classificacao(EXECUCOES, PRED, CONJ):
 
 
 def tabela_custo(ordem, EXECUCOES, tab_exec, CONJ):
-    '''A3: uma linha por MODELO (experimento + rede), para não misturar do zero com pré-treinada.
-    O tempo de predição depende só da arquitetura (não dos pesos): é medido uma vez por rede.'''
     tempos_predicao, linhas_custo = {}, []
     for exp, rede in ordem:
         execs = [ex for ex in EXECUCOES if ex['experimento'] == exp and ex['rede'] == rede]
