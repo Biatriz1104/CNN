@@ -1,0 +1,2 @@
+base de origem,classes,resolução,LR,épocas,melhor época,top-1 val (melhor época),top-5 val (melhor época),tempo médio por época (s),tempo total de GPU (min),GPU
+Tiny ImageNet,200,64×64,0.05,20,20,0.5096,0.7634,43.623499584198,15.571432598431905,Tesla T4

@@ -1,0 +1,39 @@
+classe,cultura,suporte,VP,FP,FN,VN,precisão,sensibilidade,F1,AUC
+Maçã: Apple scab,Maçã,95,95,0,0,8048,1.0,1.0,1.0,1.0
+Maçã: Black rot,Maçã,93,93,0,0,8050,1.0,1.0,1.0,1.0
+Maçã: Cedar apple rust,Maçã,41,41,0,0,8102,1.0,1.0,1.0,1.0
+Maçã: sadia,Maçã,246,246,0,0,7897,1.0,1.0,1.0,1.0
+Mirtilo: sadia,Mirtilo,225,225,0,0,7918,1.0,1.0,1.0,1.0
+Cereja: Powdery mildew,Cereja,158,158,0,0,7985,1.0,1.0,1.0,1.0
+Cereja: sadia,Cereja,128,127,0,1,8015,1.0,0.9921875,0.996078431372549,0.999652019650655
+Milho: Cercospora leaf spot Gray ,Milho,77,76,1,1,8065,0.987012987012987,0.987012987012987,0.987012987012987,0.9999500871060505
+Milho: Common rust ,Milho,179,179,0,0,7964,1.0,1.0,1.0,1.0
+Milho: Northern Leaf Blight,Milho,148,147,1,1,7994,0.9932432432432432,0.9932432432432432,0.9932432432432432,0.9999763365617024
+Milho: sadia,Milho,174,174,0,0,7969,1.0,1.0,1.0,1.0
+Uva: Black rot,Uva,177,177,0,0,7966,1.0,1.0,1.0,1.0
+Uva: Esca (Black Measles),Uva,208,208,0,0,7935,1.0,1.0,1.0,1.0
+Uva: Leaf blight (Isariopsis Le,Uva,161,161,1,0,7981,0.9938271604938271,1.0,0.9969040247678018,1.0
+Uva: sadia,Uva,63,63,0,0,8080,1.0,1.0,1.0,1.0
+Laranja: Haunglongbing (Citrus gree,Laranja,826,826,0,0,7317,1.0,1.0,1.0,1.0
+Pêssego: Bacterial spot,Pêssego,345,345,1,0,7797,0.9971098265895953,1.0,0.9985528219971056,0.9999996282956239
+Pêssego: sadia,Pêssego,54,53,0,1,8089,1.0,0.9814814814814815,0.9906542056074766,1.0
+Pimentão: Bacterial spot,Pimentão,149,149,0,0,7994,1.0,1.0,1.0,1.0
+Pimentão: sadia,Pimentão,221,221,1,0,7921,0.9954954954954955,1.0,0.9977426636568849,1.0
+Batata: Early blight,Batata,150,150,0,0,7993,1.0,1.0,1.0,1.0
+Batata: Late blight,Batata,150,150,0,0,7993,1.0,1.0,1.0,1.0
+Batata: sadia,Batata,23,23,1,0,8119,0.9583333333333334,1.0,0.9787234042553191,1.0
+Framboesa: sadia,Framboesa,56,56,0,0,8087,1.0,1.0,1.0,1.0
+Soja: sadia,Soja,763,761,0,2,7380,1.0,0.9973787680209698,0.9986876640419947,1.0
+Abóbora: Powdery mildew,Abóbora,275,275,0,0,7868,1.0,1.0,1.0,1.0
+Morango: Leaf scorch,Morango,166,166,0,0,7977,1.0,1.0,1.0,1.0
+Morango: sadia,Morango,69,69,0,0,8074,1.0,1.0,1.0,1.0
+Tomate: Bacterial spot,Tomate,319,319,1,0,7823,0.996875,1.0,0.9984350547730829,1.0
+Tomate: Early blight,Tomate,150,150,0,0,7993,1.0,1.0,1.0,1.0
+Tomate: Late blight,Tomate,285,284,0,1,7858,1.0,0.9964912280701754,0.9982425307557118,0.9999991069554772
+Tomate: Leaf Mold,Tomate,143,143,0,0,8000,1.0,1.0,1.0,1.0
+Tomate: Septoria leaf spot,Tomate,266,266,0,0,7877,1.0,1.0,1.0,1.0
+Tomate: Spider mites Two-spotted s,Tomate,252,252,1,0,7890,0.9960474308300395,1.0,0.998019801980198,1.0
+Tomate: Target Spot,Tomate,211,210,0,1,7932,1.0,0.995260663507109,0.997624703087886,1.0
+Tomate: Tomato Yellow Leaf Curl Vi,Tomate,803,803,0,0,7340,1.0,1.0,1.0,1.0
+Tomate: Tomato mosaic virus,Tomate,56,56,0,0,8087,1.0,1.0,1.0,1.0
+Tomate: sadia,Tomate,238,238,0,0,7905,1.0,1.0,1.0,1.0

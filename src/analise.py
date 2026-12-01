@@ -140,6 +140,31 @@ def calcular_predicoes(EXECUCOES, CONJUNTOS, DADOS_CONJ):
     return PRED
 
 
+def execucoes_com_checkpoint(EXECUCOES):
+    """Retorna somente execuções dos Experimentos 1–4 que possuem melhor.pt.
+
+    Os arquivos concluido.json indicam que uma execução terminou, mas nem toda
+    execução concluída possui checkpoint disponível para gerar predições.
+    As análises que dependem de predições devem usar apenas este subconjunto.
+    """
+    disponiveis = []
+    faltantes = []
+    for ex in EXECUCOES:
+        if ex['experimento'] not in ORDEM_EXPS:
+            continue
+        ckpt = DIR_CKPT / ex['run_id'] / 'melhor.pt'
+        if ckpt.exists():
+            disponiveis.append(ex)
+        else:
+            faltantes.append(ex['run_id'])
+
+    if faltantes:
+        print('⚠ Execuções concluídas sem melhor.pt foram excluídas das análises de predição:')
+        for run_id in faltantes:
+            print(f'  - {run_id}')
+    return disponiveis
+
+
 # ------------------------------------------------------------------
 # 10.3 Tabela por execução (rede × semente) em validação e teste  [A1]
 # ------------------------------------------------------------------
@@ -561,6 +586,7 @@ def rodar_analise():
     if not EXECUCOES:
         print('Nenhuma execução concluída: nada a analisar.')
         return
+    EXECUCOES_PRED = execucoes_com_checkpoint(EXECUCOES)
     for ex in EXECUCOES:
         graficos.plotar_curvas(ex)
     graficos.comparacao_curvas(EXECUCOES)
@@ -572,23 +598,26 @@ def rodar_analise():
     CONJUNTOS = ['val'] + (['teste'] if LIBERAR_TESTE else [])
     DADOS_CONJ = {'val': bd.df_val, 'teste': bd.df_teste}
     print(f'Análises finais sobre: {CONJ.upper()}' + ('' if LIBERAR_TESTE else '  (teste ainda bloqueado)'))
-    PRED = calcular_predicoes(EXECUCOES, CONJUNTOS, DADOS_CONJ)
+    if not EXECUCOES_PRED:
+        print('Nenhuma execução dos Experimentos 1–4 possui melhor.pt; análises finais não podem ser calculadas.')
+        return
+    PRED = calcular_predicoes(EXECUCOES_PRED, CONJUNTOS, DADOS_CONJ)
 
     # 10.3 a 10.6 A1: tabela geral e modelo final
-    tab_exec = tabela_por_execucao(EXECUCOES, PRED, CONJUNTOS)
-    MELHOR_RUN, MELHOR, MELHOR_POR_EXP = escolher_modelo_final(tab_exec, EXECUCOES)
+    tab_exec = tabela_por_execucao(EXECUCOES_PRED, PRED, CONJUNTOS)
+    MELHOR_RUN, MELHOR, MELHOR_POR_EXP = escolher_modelo_final(tab_exec, EXECUCOES_PRED)
     melhor_modelo = tabela_por_rede(tab_exec, CONJUNTOS, MELHOR)
     # Modelos = pares (experimento, rede) já treinados, na ordem Exp. 1..4
     presentes = set(zip(tab_exec.experimento, tab_exec.rede))
     ordem = [(e, r) for e in ORDEM_EXPS for r in ORDEM_REDES if (e, r) in presentes]
     graficos.metricas_por_rede(tab_exec, ordem, CONJ, melhor_modelo)
-    relatorios_classificacao(EXECUCOES, PRED, CONJ)
+    relatorios_classificacao(EXECUCOES_PRED, PRED, CONJ)
 
     # A2: valor da transferência (Exp. 1 → 2 em cada consagrada; Exp. 3 → 4 na FolhaNet)
-    valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ)
+    valor_transferencia(EXECUCOES_PRED, tab_exec, PRED, CONJUNTOS, CONJ)
 
     # 11 A3: desempenho × custo
-    tab_custo = tabela_custo(ordem, EXECUCOES, tab_exec, CONJ)
+    tab_custo = tabela_custo(ordem, EXECUCOES_PRED, tab_exec, CONJ)
     graficos.f1_vs_tempo(tab_custo, CONJ)
 
     # 12 A4: métricas por classe e ROC
@@ -597,7 +626,7 @@ def rodar_analise():
         graficos.plotar_roc(ex, PRED, CONJ)
 
     # 13 e 14 A5: modelo final
-    graficos.matrizes_por_rede(EXECUCOES, PRED, tab_exec, MELHOR_RUN, CONJ)
+    graficos.matrizes_por_rede(EXECUCOES_PRED, PRED, tab_exec, MELHOR_RUN, CONJ)
     d_final, y_f, resumo_tipos = confusoes_modelo_final(PRED, MELHOR_RUN, MELHOR, CONJ)
     tab_final = vp_fp_fn_vn_modelo_final(y_f, d_final, MELHOR, CONJ)
     galerias_exemplos(tab_final, y_f, d_final, MELHOR, MELHOR_RUN, MELHOR_POR_EXP, TAB_CLASSE, PRED,
@@ -607,5 +636,5 @@ def rodar_analise():
     especie_ou_sintoma(MELHOR_POR_EXP, PRED, TAB_CLASSE, CONJ)
 
     # 16 McNemar e 17 resumo
-    mcnemar_exp1_vs_exp3(EXECUCOES, MELHOR_POR_EXP, PRED, CONJ)
-    resumo_modelo_final(tab_exec, tab_custo, tab_final, resumo_tipos, EXECUCOES, MELHOR_RUN, MELHOR, CONJ)
+    mcnemar_exp1_vs_exp3(EXECUCOES_PRED, MELHOR_POR_EXP, PRED, CONJ)
+    resumo_modelo_final(tab_exec, tab_custo, tab_final, resumo_tipos, EXECUCOES_PRED, MELHOR_RUN, MELHOR, CONJ)

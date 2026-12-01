@@ -1,0 +1,4 @@
+experimento,rede,imagens (várias condições),erros,erros de CULTURA,erros de SINTOMA (cultura certa),acurácia da cultura,acurácia da condição
+exp2,VGG-16 (BN),5998,9,2,7,0.9996665555185061,0.9984994998332778
+exp3,FolhaNet (própria),5998,6,1,5,0.9998332777592531,0.9989996665555185
+exp4,FolhaNet (própria),5998,21,4,17,0.9993331110370124,0.9964988329443147

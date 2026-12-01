@@ -1,0 +1,2 @@
+Rede,comparação,sementes,F1 val (do zero),F1 val (pré-treinada),ganho F1 val,redução do erro (1-F1) val,F1 val época 1 (do zero),épocas até 99% da melhor F1 (do zero),melhor época (do zero),F1 val época 1 (pré-treinada),épocas até 99% da melhor F1 (pré-treinada),melhor época (pré-treinada)
+FolhaNet (própria),exp3 → exp4,3 × 3,0.9981 ± 0.0001,0.9953 ± 0.0002,-0.002815399437266386,-1.4690499817544498,0.5197 ± 0.0309,18.3 ± 1.5,27.7 ± 1.5,0.4158 ± 0.0048,8.7 ± 0.6,22.3 ± 1.5

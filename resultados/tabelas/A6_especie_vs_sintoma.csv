@@ -1,0 +1,7 @@
+experimento,rede,grupo,nº classes,F1 média,F1 mínima,sensibilidade média
+exp2,VGG-16 (BN),classe única (espécie basta),5,0.9995565410199557,0.9977827050997783,1.0
+exp2,VGG-16 (BN),várias condições (sintoma),33,0.9971696804106778,0.9545454545454546,0.9959894571758949
+exp3,FolhaNet (própria),classe única (espécie basta),5,0.999737532808399,0.9986876640419947,0.9994757536041939
+exp3,FolhaNet (própria),várias condições (sintoma),33,0.997916177954856,0.9787234042553191,0.9983538516156059
+exp4,FolhaNet (própria),classe única (espécie basta),5,0.9991734256865413,0.9977827050997783,0.9997378768020969
+exp4,FolhaNet (própria),várias condições (sintoma),33,0.9948481118874833,0.9545454545454546,0.9933648153799257

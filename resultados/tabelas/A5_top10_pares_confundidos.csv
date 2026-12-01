@@ -1,0 +1,9 @@
+real,predita,n_erros,% da classe real,tipo
+Cereja: sadia,Uva: Leaf blight (Isariopsis Le,1,0.78125,entre culturas
+Milho: Cercospora leaf spot Gray ,Milho: Northern Leaf Blight,1,1.2987012987012987,mesma cultura: doença × doença
+Milho: Northern Leaf Blight,Milho: Cercospora leaf spot Gray ,1,0.6756756756756757,mesma cultura: doença × doença
+Pêssego: sadia,Pêssego: Bacterial spot,1,1.8518518518518516,mesma cultura: sadia → doença (alarme falso)
+Soja: sadia,Pimentão: sadia,1,0.1310615989515072,entre culturas
+Soja: sadia,Batata: sadia,1,0.1310615989515072,entre culturas
+Tomate: Late blight,Tomate: Bacterial spot,1,0.3508771929824561,mesma cultura: doença × doença
+Tomate: Target Spot,Tomate: Spider mites Two-spotted s,1,0.47393364928909953,mesma cultura: doença × doença

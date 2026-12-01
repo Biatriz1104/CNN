@@ -1,0 +1,4 @@
+Exp.,Rede,sementes,Acurácia (val),Precisão (val),Sensibilidade (val),F1 macro (val),AUC macro (val)
+2,VGG-16 (BN),1,0.9989,0.9986,0.9965,0.9975,1.0000
+3,FolhaNet (própria),3,0.9987 ± 0.0003,0.9981 ± 0.0003,0.9981 ± 0.0005,0.9981 ± 0.0001,1.0000 ± 0.0000
+4,FolhaNet (própria),3,0.9971 ± 0.0001,0.9964 ± 0.0003,0.9942 ± 0.0002,0.9953 ± 0.0002,1.0000 ± 0.0000

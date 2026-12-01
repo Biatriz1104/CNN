@@ -1,0 +1,5 @@
+tipo,n_erros
+mesma cultura: doença → sadia (não detectada),0
+mesma cultura: sadia → doença (alarme falso),1
+mesma cultura: doença × doença,4
+entre culturas,3
