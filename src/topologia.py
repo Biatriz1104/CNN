@@ -5,8 +5,6 @@ import torch.nn as nn
 class ConvBNReLU(nn.Sequential):
     def __init__(self, c_in, c_out, k=3, passo=1, grupos=1, ativacao=True):
         camadas = [
-            # padding = k // 2 mantém o tamanho quando passo = 1 (ex.: k=3 -> 1 pixel de borda)
-            # bias=False: a BN logo depois já tem um deslocamento (beta), o viés seria redundante
             nn.Conv2d(c_in, c_out, k, passo, padding=k // 2, groups=grupos, bias=False),
             nn.BatchNorm2d(c_out),
         ]

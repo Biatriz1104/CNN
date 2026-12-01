@@ -1,4 +1,3 @@
-'''Fábrica de modelos (as 3 consagradas + a topologia própria) e documentação da FolhaNet.'''
 import json
 
 import pandas as pd
@@ -16,27 +15,20 @@ from .utils import display
 _CONFIG_FOLHANET = None
 
 def definir_config_folhanet(config):
-    '''Fixa a versão da FolhaNet usada por criar_modelo (chamada por treino.buscar_topologia).'''
     global _CONFIG_FOLHANET
     _CONFIG_FOLHANET = config
 
 def config_folhanet():
-    '''Versão da FolhaNet em uso: a definida nesta execução; senão a salva em
-    topologia_escolhida.json (ex.: na análise); senão a versão padrão do config.'''
     global _CONFIG_FOLHANET
     if _CONFIG_FOLHANET is None:
         arq = DIR_SAIDA / 'topologia_escolhida.json'
         if not arq.exists():
-            return VARIACOES_FOLHANET.get(TOPOLOGIA_PADRAO, {})   # sem cache: a busca ainda pode rodar
+            return VARIACOES_FOLHANET.get(TOPOLOGIA_PADRAO, {})   
         _CONFIG_FOLHANET = json.loads(arq.read_text(encoding='utf-8'))['config']
     return _CONFIG_FOLHANET
 
 
 def criar_modelo(nome, n_classes=None, pretreinado=False, config=None):
-    '''Cria o modelo `nome` com `n_classes` saídas (padrão: K).
-    pretreinado=False: pesos ALEATÓRIOS (Exp. 1 e 3; também usado para carregar checkpoints).
-    pretreinado=True : pesos oficiais da ImageNet-1k, com a saída trocada (Exp. 2).
-    config: só para a FolhaNet; None = versão em uso (config_folhanet()).'''
     if n_classes is None:
         n_classes = bd.K
     if pretreinado:
@@ -53,8 +45,6 @@ def criar_modelo(nome, n_classes=None, pretreinado=False, config=None):
     raise ValueError(f'Modelo desconhecido: {nome}')
 
 def _criar_pretreinado_imagenet(nome, n_classes):
-    '''Carrega a rede com 1.000 classes e pesos IMAGENET1K_V1 e só então troca a(s) saída(s).
-    Nenhuma camada é congelada: a rede inteira é ajustada.'''
     if nome == 'resnet18':
         modelo = models.resnet18(weights=models.ResNet18_Weights.IMAGENET1K_V1)
         modelo.fc = nn.Linear(modelo.fc.in_features, n_classes)
@@ -116,7 +106,6 @@ def documentar_folhanet():
 
     rf, salto = campo_receptivo(folhanet)
     n_par_resnet = contar_parametros(criar_modelo('resnet18'))
-    # Resumo da versão em uso, em arquivo (o relatório exige o campo receptivo final)
     arq_topo = DIR_SAIDA / 'topologia_escolhida.json'
     versao = json.loads(arq_topo.read_text(encoding='utf-8'))['nome'] if arq_topo.exists() else TOPOLOGIA_PADRAO
     pd.DataFrame([{'versão': versao, 'parâmetros': n_par_folhanet,

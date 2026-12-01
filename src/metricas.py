@@ -1,4 +1,3 @@
-'''Funções de métricas: macro, AUC/ROC, bootstrap, tabela por classe, McNemar e tempo de predição.'''
 import math
 import time
 
@@ -21,7 +20,6 @@ ROTULOS_MET = {'acuracia': 'Acurácia', 'precisao_macro': 'Precisão', 'sensibil
 
 
 def auc_por_classe(y, probs):
-    '''AUC um-contra-todos de cada classe (NaN se a classe não tem positivos ou negativos).'''
     K = bd.K
     Y = label_binarize(y, classes=np.arange(K))
     aucs = np.full(K, np.nan)
@@ -50,7 +48,6 @@ def f1_macro_rapido(y, pred):
     return np.mean(np.where(denom > 0, 2 * vp / np.maximum(denom, 1), 0.0))
 
 def ic_bootstrap_f1(y, probs, n=N_BOOTSTRAP, semente=SEMENTE_PRINCIPAL):
-    '''IC 95% (percentis 2,5 e 97,5) da F1 macro, reamostrando as imagens com reposição.'''
     rng = np.random.default_rng(semente)
     pred = probs.argmax(1)
     N = len(y)
@@ -59,7 +56,6 @@ def ic_bootstrap_f1(y, probs, n=N_BOOTSTRAP, semente=SEMENTE_PRINCIPAL):
 
 
 def media_dp(serie, casas=4):
-    '''"0.9876 ± 0.0012" com 2+ sementes; só a média com 1 semente.'''
     serie = pd.Series(serie, dtype=float)
     if len(serie) > 1:
         return f'{serie.mean():.{casas}f} ± {serie.std(ddof=1):.{casas}f}'

@@ -1,4 +1,3 @@
-'''Base de dados: download, limpeza, partição, transformações, Dataset e DataLoaders.'''
 import hashlib
 import subprocess
 from collections import Counter
@@ -99,7 +98,6 @@ def conferir_dimensoes(df):
 
 
 def carregar_particao(df):
-    '''Gera a partição 70/15/15 uma única vez (particao.csv) e preenche df_treino, df_val e df_teste.'''
     global df_treino, df_val, df_teste
     ARQ_PARTICAO = DIR_SAIDA / 'particao.csv'
 
@@ -161,7 +159,6 @@ def criar_transformacoes(tam):
 
 
 class FolhasDataset(Dataset):
-    '''Lê as imagens do disco sob demanda e aplica as transformações.'''
     def __init__(self, dados, transformacao):
         self.caminhos = [str(DIR_DADOS / a) for a in dados.arquivo]         
         self.rotulos = dados.classe.map(CLASSE_PARA_IDX).to_numpy()            
@@ -175,8 +172,6 @@ class FolhasDataset(Dataset):
         return self.transformacao(imagem), int(self.rotulos[i])
 
 def criar_loader_treino(tam, semente):
-    '''DataLoader de treino embaralhado. Devolve também o gerador, que é re-semeado a
-    cada época: assim a ordem dos lotes é reprodutível, mesmo após retomar um checkpoint.'''
     tf_treino, _ = criar_transformacoes(tam)
     gerador = torch.Generator()
     gerador.manual_seed(semente)
@@ -186,7 +181,6 @@ def criar_loader_treino(tam, semente):
     return loader, gerador
 
 def criar_loader_avaliacao(dados, tam):
-    '''DataLoader de validação/teste: SEM aumento de dados e SEM embaralhar (ordem = ordem do DataFrame).'''
     _, tf_aval = criar_transformacoes(tam)
     return DataLoader(FolhasDataset(dados, tf_aval), batch_size=TAM_LOTE * 2, shuffle=False,
                       num_workers=N_WORKERS, pin_memory=True)

@@ -1,4 +1,3 @@
-'''Funções auxiliares usadas por vários módulos: sementes e exibição de tabelas.'''
 import random
 
 import numpy as np
@@ -6,7 +5,6 @@ import pandas as pd
 import torch
 
 def definir_sementes(semente):
-    '''Fixa as sementes do Python, do NumPy e do PyTorch (CPU e GPU).'''
     random.seed(semente)
     np.random.seed(semente)
     torch.manual_seed(semente)
@@ -14,8 +12,6 @@ def definir_sementes(semente):
 
 
 def semear_worker(worker_id):
-    '''Cada processo do DataLoader recebe uma semente derivada da semente do PyTorch,
-    para que o aumento de dados feito com random/NumPy também seja reprodutível.'''
     semente = torch.initial_seed() % 2**32
     np.random.seed(semente)
     random.seed(semente)
@@ -33,7 +29,7 @@ if _em_notebook():
     from IPython.display import display, Markdown
 else:
     class Markdown(str):
-        
+        '''No terminal, o Markdown é mostrado como texto simples.'''
 
     def display(obj):
         if type(obj).__name__ == 'Styler':
