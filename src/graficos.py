@@ -1,4 +1,3 @@
-'''Todas as figuras do projeto (salvas em DIR_FIG para o relatório e os slides).'''
 import math
 import warnings
 
@@ -26,7 +25,6 @@ def salvar_figura(fig, nome):
     fig.savefig(DIR_FIG / f'{nome}.png', dpi=150, bbox_inches='tight')
 
 
-# Experimentos com pesos pré-treinados: aparecem tracejados / hachurados / com triângulo
 EXPS_PRETREINADOS = {'exp2', 'exp4'}
 
 def rotulo_modelo(exp, rede, quebra=False):
@@ -34,9 +32,6 @@ def rotulo_modelo(exp, rede, quebra=False):
     return f'{NOMES_EXIBICAO[rede]}{chr(10) if quebra else " "}(Exp. {exp.replace("exp", "")})'
 
 
-# ------------------------------------------------------------------
-# 1.4.1 Contagem de imagens por classe
-# ------------------------------------------------------------------
 def contagem_por_classe(df):
     contagem = (df.classe.value_counts().rename_axis('classe').reset_index(name='n_imagens'))
     contagem['cultura'] = contagem.classe.map(lambda c: bd.CULTURA_PT[bd.separar_classe(c)[0]])
@@ -56,9 +51,6 @@ def contagem_por_classe(df):
     print(f'Razão de desbalanceamento (maior/menor): {razao:.1f}x')
 
 
-# ------------------------------------------------------------------
-# 1.4.2 Mosaico com um exemplo de cada classe
-# ------------------------------------------------------------------
 def mosaico_classes(df):
     fig, axes = plt.subplots(5, 8, figsize=(18, 12.5))
     for ax, classe in zip(axes.flat, bd.CLASSES):
@@ -71,9 +63,6 @@ def mosaico_classes(df):
     plt.tight_layout(); salvar_figura(fig, '02_mosaico_classes'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 3.3 Visualização do aumento de dados: 1 imagem original e 7 versões aumentadas
-# ------------------------------------------------------------------
 def desnormalizar(t):
     '''Desfaz a normalização da ImageNet para exibir o tensor como imagem.'''
     m = torch.tensor(MEDIA_IMAGENET).view(3, 1, 1)
@@ -95,13 +84,10 @@ def aumento_de_dados(df_treino):
     salvar_figura(fig, '03_aumento_de_dados'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 9.1 Curvas por execução
-# ------------------------------------------------------------------
 def plotar_curvas(execucao):
     h = pd.read_csv(DIR_HIST / f'{execucao["run_id"]}.csv')
     melhor = execucao['melhor_epoca']
-    ep_sobreajuste = int(h.loc[h.perda_val.idxmin(), 'epoca'])   # mínimo da perda de validação
+    ep_sobreajuste = int(h.loc[h.perda_val.idxmin(), 'epoca'])  
     houve_sobreajuste = ep_sobreajuste < h.epoca.max()
 
     fig, ax = plt.subplots(1, 3, figsize=(18, 4.3))
@@ -123,7 +109,6 @@ def plotar_curvas(execucao):
                  f'semente {execucao["semente"]}: melhor F1 val = {execucao["melhor_f1_val"]:.4f}', fontsize=12)
     plt.tight_layout(); salvar_figura(fig, f'curvas_{execucao["run_id"]}'); plt.show()
 
-    # Diagnóstico textual do sobreajuste
     ultima = h.iloc[-1]
     if houve_sobreajuste:
         print(f'  → Perda de validação mínima na época {ep_sobreajuste}; '
@@ -133,9 +118,6 @@ def plotar_curvas(execucao):
         print('  → A perda de validação ainda caía na última época: sem sinal claro de sobreajuste.')
 
 
-# ------------------------------------------------------------------
-# 9.2 Todas as redes juntas: F1 macro de validação por época
-# ------------------------------------------------------------------
 def comparacao_curvas(EXECUCOES):
     '''Cor = rede; linha cheia = do zero, tracejada = pré-treinada; uma curva por semente,
     com uma única entrada de legenda por modelo (experimento + rede).'''
@@ -157,9 +139,6 @@ def comparacao_curvas(EXECUCOES):
     plt.tight_layout(); salvar_figura(fig, '04_comparacao_curvas'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 9.3 Pré-treino do Exp. 4 no Tiny ImageNet
-# ------------------------------------------------------------------
 def curvas_pretreino(h, resumo):
     '''Perda e acurácia (treino × validação) do pré-treino; top-1 e top-5 na validação da base de origem.'''
     melhor = resumo['melhor_epoca']
@@ -179,9 +158,7 @@ def curvas_pretreino(h, resumo):
     plt.tight_layout(); salvar_figura(fig, '14_pretreino_tiny_imagenet'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 10.7 A2: F1 macro de validação por época, do zero × pré-treinada, uma arquitetura por painel
-# ------------------------------------------------------------------
+
 def curvas_transferencia(EXECUCOES, pares):
     '''Mostra se o pré-treinamento muda mais o ponto de partida/velocidade ou o resultado final.'''
     if not pares:
@@ -202,9 +179,7 @@ def curvas_transferencia(EXECUCOES, pares):
     plt.tight_layout(); salvar_figura(fig, '05b_transferencia_curvas'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 10.5 Gráfico de barras: métricas por rede (média ± dp entre sementes)
-# ------------------------------------------------------------------
+
 def metricas_por_rede(tab_exec, ordem, CONJ, melhor):
     '''Uma barra por MODELO (experimento + rede), média ± dp entre sementes.
     ordem: lista de (experimento, rede); melhor: (experimento, rede) de maior F1 macro de validação.'''
@@ -230,13 +205,9 @@ def metricas_por_rede(tab_exec, ordem, CONJ, melhor):
     plt.tight_layout(); salvar_figura(fig, '05_metricas_por_rede'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 11.2 Gráfico F1 macro × tempo de predição (tamanho do ponto ∝ nº de parâmetros)
-# ------------------------------------------------------------------
 def f1_vs_tempo(tab_custo, CONJ):
     cols_tempo = [c for c in tab_custo.columns if c.startswith('predição')]
     if not cols_tempo:
-        # no notebook era raise SystemExit; num script isso encerraria o pipeline inteiro
         print('Sem medições de tempo (sem GPU e MEDIR_CPU=False): gráfico não gerado.')
         return
     fig, axes = plt.subplots(1, len(cols_tempo), figsize=(8 * len(cols_tempo), 5.5), squeeze=False)
@@ -256,24 +227,19 @@ def f1_vs_tempo(tab_custo, CONJ):
     plt.tight_layout(); salvar_figura(fig, '06_f1_vs_tempo_predicao'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 12.2 Curvas ROC: micro, macro e as 5 classes de menor AUC
-# ------------------------------------------------------------------
+
 def plotar_roc(execucao, PRED, conjunto):
     d = PRED[(execucao['run_id'], conjunto)]
     fpr, tpr, aucs, auc_micro, auc_macro = curvas_roc(d['y'], d['probs'])
     piores = [c for c in np.argsort(np.nan_to_num(aucs, nan=2.0))[:5]]
     clip = lambda v: np.clip(v, 1e-5, 1)       # o eixo log não aceita TFP = 0
     fig, ax = plt.subplots(1, 3, figsize=(19, 5.5))
-    # (a) escala linear: tudo parece "perfeito"
     ax[0].plot(fpr['micro'], tpr['micro'], lw=2, label=f'micro (AUC = {auc_micro:.5f})')
     ax[0].plot(fpr['macro'], tpr['macro'], lw=2, ls='--', label=f'macro (AUC = {auc_macro:.5f})')
     ax[0].set_title('ROC micro e macro (escala linear)')
-    # (b) TFP em escala log: revela as diferenças na região de interesse (poucos falsos positivos)
     ax[1].plot(clip(fpr['micro']), tpr['micro'], lw=2, label='micro')
     ax[1].plot(clip(fpr['macro']), tpr['macro'], lw=2, ls='--', label='macro')
     ax[1].set_xscale('log'); ax[1].set_title('ROC micro e macro (TFP em escala log)')
-    # (c) as 5 classes de menor AUC
     for c in piores:
         ax[2].plot(clip(fpr[c]), tpr[c], lw=1.8, label=f'{bd.NOMES_CURTOS[c]} (AUC = {aucs[c]:.4f})')
     ax[2].set_xscale('log'); ax[2].set_title('5 classes de menor AUC (TFP em escala log)')
@@ -285,16 +251,13 @@ def plotar_roc(execucao, PRED, conjunto):
     plt.tight_layout(); salvar_figura(fig, f'07_roc_{execucao["run_id"]}_{conjunto}'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 13.1 Visão geral: matriz de confusão normalizada de cada rede (semente principal)
-# ------------------------------------------------------------------
 def matrizes_por_rede(EXECUCOES, PRED, tab_exec, MELHOR_RUN, CONJ):
     K = bd.K
     execs_principais = [ex for ex in EXECUCOES if ex['semente'] == SEMENTE_PRINCIPAL]
     n = len(execs_principais)
     if n == 0:
         return
-    ncols = min(4, n)                                  # grade de até 4 colunas (8 modelos -> 2 × 4)
+    ncols = min(4, n)                                 
     nrows = math.ceil(n / ncols)
     fig, axes = plt.subplots(nrows, ncols, figsize=(5.2 * ncols, 5.6 * nrows), squeeze=False)
     for ax in axes.flat[n:]:
@@ -313,9 +276,6 @@ def matrizes_por_rede(EXECUCOES, PRED, tab_exec, MELHOR_RUN, CONJ):
     plt.tight_layout(); salvar_figura(fig, '08_matrizes_confusao_por_rede'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 13.2 Matriz de confusão detalhada do MODELO FINAL
-# ------------------------------------------------------------------
 def matriz_modelo_final(cm_norm, MELHOR, CONJ):
     K, CLASSES, NOMES_CURTOS = bd.K, bd.CLASSES, bd.NOMES_CURTOS
     fig, ax = plt.subplots(figsize=(20, 17))
@@ -323,7 +283,6 @@ def matriz_modelo_final(cm_norm, MELHOR, CONJ):
     sns.heatmap(cm_norm, annot=anot, fmt='', annot_kws={'fontsize': 6.5}, cmap='Blues', vmin=0, vmax=1,
                 xticklabels=NOMES_CURTOS, yticklabels=NOMES_CURTOS, linewidths=0.3, linecolor='#eee',
                 cbar_kws={'label': 'fração da classe real', 'shrink': 0.6}, ax=ax)
-    # Linhas separando as culturas: confusões fora dos blocos = erro de cultura
     culturas_ord = [bd.separar_classe(c)[0] for c in CLASSES]
     for i in range(1, K):
         if culturas_ord[i] != culturas_ord[i - 1]:
@@ -335,9 +294,6 @@ def matriz_modelo_final(cm_norm, MELHOR, CONJ):
     plt.tight_layout(); salvar_figura(fig, '09_matriz_confusao_modelo_final'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 13.3 Distribuição de TODOS os erros por tipo
-# ------------------------------------------------------------------
 def tipos_de_erro(resumo_tipos):
     fig, ax = plt.subplots(figsize=(9, 3.4))
     resumo_tipos.plot.barh(ax=ax, color=['#c44e52', '#dd8452', '#4c72b0', '#8172b3'][:len(resumo_tipos)])
@@ -347,9 +303,6 @@ def tipos_de_erro(resumo_tipos):
     plt.tight_layout(); salvar_figura(fig, '10_tipos_de_erro'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 14.1 VP, FN e FP por classe (modelo final)
-# ------------------------------------------------------------------
 def vp_fn_fp_por_classe(tab_final, MELHOR, CONJ):
     fig, ax = plt.subplots(figsize=(14, 10))
     base = tab_final.set_index('classe')[['VP', 'FN', 'FP']].sort_values('VP')
@@ -360,24 +313,21 @@ def vp_fn_fp_por_classe(tab_final, MELHOR, CONJ):
     plt.tight_layout(); salvar_figura(fig, '11_vp_fn_fp_por_classe'); plt.show()
 
 
-# ------------------------------------------------------------------
-# 14.2 Galeria de exemplos VP / FP / FN / VN
-# ------------------------------------------------------------------
 def mostrar_vp_fp_fn_vn(c, y, probs, arquivos, n=5, titulo='', semente=SEMENTE_PRINCIPAL):
     '''Mostra até n exemplos de cada célula da matriz um-contra-todos da classe c.'''
     NOMES_CURTOS, CLASSES = bd.NOMES_CURTOS, bd.CLASSES
     pred = probs.argmax(1)
-    pc = probs[:, c]                                   # probabilidade atribuída à classe c
+    pc = probs[:, c]                                  
     rng = np.random.default_rng(semente)
     idx_vp = np.where((y == c) & (pred == c))[0]
     idx_fp = np.where((y != c) & (pred == c))[0]
     idx_fn = np.where((y == c) & (pred != c))[0]
     idx_vn = np.where((y != c) & (pred != c))[0]
     grupos = [
-        ('VP', len(idx_vp), rng.permutation(idx_vp)[:n], '#2ca02c'),           # aleatórios
-        ('FP', len(idx_fp), idx_fp[np.argsort(-pc[idx_fp])][:n], '#ff7f0e'),   # mais confiantes
-        ('FN', len(idx_fn), idx_fn[np.argsort(pc[idx_fn])][:n], '#d62728'),    # menos confiantes
-        ('VN', len(idx_vn), idx_vn[np.argsort(-pc[idx_vn])][:n], '#1f77b4'),   # negativos difíceis
+        ('VP', len(idx_vp), rng.permutation(idx_vp)[:n], '#2ca02c'),          
+        ('FP', len(idx_fp), idx_fp[np.argsort(-pc[idx_fp])][:n], '#ff7f0e'),  
+        ('FN', len(idx_fn), idx_fn[np.argsort(pc[idx_fn])][:n], '#d62728'),  
+        ('VN', len(idx_vn), idx_vn[np.argsort(-pc[idx_vn])][:n], '#1f77b4'), 
     ]
     fig, axes = plt.subplots(4, n, figsize=(3.1 * n, 14))
     for linha, (sigla, total, idxs, cor) in enumerate(grupos):
@@ -398,13 +348,10 @@ def mostrar_vp_fp_fn_vn(c, y, probs, arquivos, n=5, titulo='', semente=SEMENTE_P
             if col == 0:
                 ax.set_ylabel(f'{sigla}\n(total = {total})', fontsize=13, color=cor, fontweight='bold')
     fig.suptitle(f'Classe positiva c = {NOMES_CURTOS[c]} ({CLASSES[c]})\n{titulo}', fontsize=13)
-    plt.tight_layout(rect=[0, 0, 1, 0.955])   # reserva espaço para o título geral
+    plt.tight_layout(rect=[0, 0, 1, 0.955])  
     return fig
 
 
-# ------------------------------------------------------------------
-# 15.1 F1 por classe: culturas de classe única × culturas com várias condições
-# ------------------------------------------------------------------
 def especie_vs_sintoma(dados_plot):
     fig, ax = plt.subplots(figsize=(11, 4.5))
     sns.stripplot(data=pd.concat(dados_plot), x='F1', y='rede', hue='grupo', dodge=True, size=7, alpha=0.8, ax=ax)

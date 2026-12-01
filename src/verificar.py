@@ -1,5 +1,4 @@
-'''Teste da máquina antes dos treinos oficiais: GPU, memória por rede e tempo por lote.
-Não usa a base de dados (entradas aleatórias) nem baixa pesos.'''
+
 import time
 
 import torch
@@ -30,7 +29,7 @@ def rodar():
             x = torch.randn(TAM_LOTE, 3, tam, tam, device=DEVICE).contiguous(memory_format=torch.channels_last)
             y = torch.randint(0, N_CLASSES, (TAM_LOTE,), device=DEVICE)
             for passo in range(8):
-                if passo == 3:                      # os 3 primeiros passos são aquecimento
+                if passo == 3:                    
                     torch.cuda.synchronize(); t0 = time.perf_counter()
                 otimizador.zero_grad(set_to_none=True)
                 with torch.autocast('cuda', dtype=torch.float16):

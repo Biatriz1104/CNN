@@ -1,13 +1,4 @@
-'''Demonstração ao vivo: o modelo final classifica uma imagem nova.
 
-Uso (a partir da raiz do projeto):
-    python main.py prever foto.jpg                       # modelo final (maior F1 macro de validação)
-    python main.py prever foto1.jpg foto2.png pasta/     # várias imagens ou uma pasta inteira
-    python main.py prever foto.jpg --modelo exp3_folhanet_s42   # escolhe a execução
-    python main.py prever foto.jpg --mostrar             # abre a figura numa janela (para a apresentação)
-
-Não precisa da base de dados: os nomes das 38 classes vêm do particao.csv, e o modelo,
-do melhor.pt da execução escolhida.'''
 import json
 from pathlib import Path
 
@@ -24,11 +15,7 @@ from .modelos import criar_modelo
 EXTENSOES = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
 
 
-# ------------------------------------------------------------------
-# Classes: as mesmas 38, na mesma ordem do treino
-# ------------------------------------------------------------------
 def carregar_classes():
-    '''Mesma ordem do treino (bd.carregar_base usa sorted das classes), sem varrer a base.'''
     arq = DIR_SAIDA / 'particao.csv'
     if not arq.exists():
         raise SystemExit(f'Não encontrei {arq}. Copie o particao.csv para a pasta de resultados.')
@@ -37,11 +24,7 @@ def carregar_classes():
     return classes
 
 
-# ------------------------------------------------------------------
-# Qual modelo usar
-# ------------------------------------------------------------------
 def execucoes_disponiveis():
-    '''Execuções dos experimentos que têm melhor.pt e concluido.json nesta máquina.'''
     disp = []
     for exp, redes in EXPERIMENTOS.items():
         for rede, sementes in redes.items():
@@ -52,8 +35,6 @@ def execucoes_disponiveis():
     return disp
 
 def escolher_modelo(run_id=None):
-    '''Sem run_id: o MODELO FINAL do protocolo = maior F1 macro de VALIDAÇÃO.
-    Usa a tabela da análise (A1) se ela existir; senão, a F1 de validação gravada no treino.'''
     disp = {ex['run_id']: ex for ex in execucoes_disponiveis()}
     if not disp:
         raise SystemExit(f'Nenhum melhor.pt encontrado em {DIR_CKPT}. '
@@ -74,13 +55,7 @@ def escolher_modelo(run_id=None):
     return melhor, f'maior F1 macro de validação no treino ({melhor["melhor_f1_val"]:.4f})'
 
 
-# ------------------------------------------------------------------
-# Pré-processamento: o MESMO da avaliação, com um recorte central antes
-# ------------------------------------------------------------------
 def transformacao(tam):
-    '''As imagens da base são quadradas (256×256) e a avaliação só redimensiona. Uma foto de
-    celular costuma ser retangular: recortamos o quadrado central antes, para não achatar a folha.
-    Em imagens quadradas o recorte não muda nada, e o resultado é idêntico ao da avaliação.'''
     return T.Compose([
         T.Lambda(lambda im: T.functional.center_crop(im, min(im.size))),
         T.Resize((tam, tam), antialias=True),
@@ -100,9 +75,6 @@ def listar_imagens(caminhos):
     return arquivos
 
 
-# ------------------------------------------------------------------
-# Figura para a apresentação: a foto e as probabilidades do top-k
-# ------------------------------------------------------------------
 def salvar_figura(imagem, top, nomes, titulo, destino, mostrar):
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={'width_ratios': [1, 1.5]})
@@ -125,16 +97,13 @@ def salvar_figura(imagem, top, nomes, titulo, destino, mostrar):
     plt.close(fig)
 
 
-# ------------------------------------------------------------------
-# Comando principal
-# ------------------------------------------------------------------
 def rodar(caminhos, run_id=None, top_k=5, mostrar=False):
     if mostrar:
         import matplotlib.pyplot as plt
         try:
-            plt.switch_backend('TkAgg')      # o main.py usa 'Agg' (sem janela); aqui queremos ver a figura
+            plt.switch_backend('TkAgg')     
         except Exception:
-            print('⚠ não foi possível abrir janela; a figura será só salva.')
+            print(' não foi possível abrir janela; a figura será só salva.')
 
     classes = carregar_classes()
     nomes = [bd.nome_curto(c, n=40) for c in classes]
@@ -172,7 +141,7 @@ def rodar(caminhos, run_id=None, top_k=5, mostrar=False):
         diag = 'folha SADIA' if bd.eh_sadia(c_top) else 'DOENÇA detectada'
         print(f'   → {diag}: {nomes[top[0][0]]} (confiança {top[0][1]:.1%})')
         if top[0][1] < 0.5:
-            print('   ⚠ confiança baixa: a imagem pode estar fora do que o modelo conhece '
+            print('    confiança baixa: a imagem pode estar fora do que o modelo conhece '
                   '(outra cultura, foto de campo, fundo diferente).')
         print()
 

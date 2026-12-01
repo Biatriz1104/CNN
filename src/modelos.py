@@ -13,9 +13,6 @@ from .topologia import FolhaNet, campo_receptivo
 from .utils import display
 
 
-# ------------------------------------------------------------------
-# Versão da FolhaNet em uso (escolhida pela busca de topologia, item 4.1.4)
-# ------------------------------------------------------------------
 _CONFIG_FOLHANET = None
 
 def definir_config_folhanet(config):
@@ -35,9 +32,6 @@ def config_folhanet():
     return _CONFIG_FOLHANET
 
 
-# ------------------------------------------------------------------
-# 4.1 Fábrica de modelos
-# ------------------------------------------------------------------
 def criar_modelo(nome, n_classes=None, pretreinado=False, config=None):
     '''Cria o modelo `nome` com `n_classes` saídas (padrão: K).
     pretreinado=False: pesos ALEATÓRIOS (Exp. 1 e 3; também usado para carregar checkpoints).
@@ -52,11 +46,6 @@ def criar_modelo(nome, n_classes=None, pretreinado=False, config=None):
     if nome == 'vgg16_bn':
         return models.vgg16_bn(weights=None, num_classes=n_classes)
     if nome == 'inception_v3':
-        # aux_logits=True: mantém o classificador auxiliar (também com 38 saídas).
-        # transform_input=True: MESMA arquitetura do Exp. 2 (ver _criar_pretreinado_imagenet).
-        # É só uma conta fixa dentro da rede, sem pesos; numa rede aleatória não muda nada de
-        # relevante, mas garante que o Exp. 1 e o Exp. 2 usem exatamente o mesmo modelo e que
-        # os checkpoints do Exp. 2 sejam recarregados corretamente na análise.
         return models.inception_v3(weights=None, num_classes=n_classes, aux_logits=True,
                                    transform_input=True, init_weights=True)
     if nome == 'folhanet':
@@ -73,11 +62,6 @@ def _criar_pretreinado_imagenet(nome, n_classes):
         modelo = models.vgg16_bn(weights=models.VGG16_BN_Weights.IMAGENET1K_V1)
         modelo.classifier[6] = nn.Linear(modelo.classifier[6].in_features, n_classes)
     elif nome == 'inception_v3':
-        # Os pesos oficiais da InceptionV3 foram treinados (no TensorFlow) com pixels em [-1, 1],
-        # e não com a normalização da ImageNet. transform_input=True converte, dentro da rede,
-        # a nossa entrada normalizada pela ImageNet para essa escala. Com False, a rede
-        # pré-treinada receberia entradas numa escala diferente da do seu treino original.
-        # O pré-processamento do lado de fora continua IDÊNTICO em todos os experimentos.
         modelo = models.inception_v3(weights=models.Inception_V3_Weights.IMAGENET1K_V1,
                                      transform_input=True)
         modelo.fc = nn.Linear(modelo.fc.in_features, n_classes)
@@ -87,8 +71,6 @@ def _criar_pretreinado_imagenet(nome, n_classes):
     return modelo
 
 def carregar_pretreino(modelo, caminho):
-    '''Copia para `modelo` os pesos de um pré-treino próprio (Exp. 4), exceto a camada densa
-    final, que tem outro nº de classes (200 no Tiny ImageNet) e fica com a inicialização aleatória.'''
     estado = torch.load(caminho, map_location='cpu', weights_only=True)
     estado = {k: v for k, v in estado.items() if not k.startswith('classificador.')}
     faltando, inesperadas = modelo.load_state_dict(estado, strict=False)
@@ -96,24 +78,18 @@ def carregar_pretreino(modelo, caminho):
     return modelo
 
 def contar_parametros(modelo):
-    '''Número de parâmetros treináveis.'''
     return sum(p.numel() for p in modelo.parameters() if p.requires_grad)
 
 
-# ------------------------------------------------------------------
-# 4.3 Documentação da FolhaNet: tabela camada a camada, parâmetros e campo receptivo
-# ------------------------------------------------------------------
 def documentar_folhanet():
-    folhanet = criar_modelo('folhanet').to(DEVICE)       # versão em uso (após a busca de topologia)
+    folhanet = criar_modelo('folhanet').to(DEVICE)       
     n_par_folhanet = contar_parametros(folhanet)
     assert n_par_folhanet <= 5_000_000, 'A topologia própria excede 5 M parâmetros!'
 
-    # Resumo detalhado (formato de saída e nº de parâmetros por camada) via torchinfo
     estat = summary(folhanet, input_size=(1, 3, 224, 224), col_names=('output_size', 'num_params'),
                     depth=3, verbose=0)
     print(estat)
 
-    # Tabela compacta (bloco a bloco) para o relatório, com ganchos (hooks) de forward
     linhas, ganchos = [], []
     def registrar(nome):
         def gancho(modulo, entrada, saida):
@@ -156,9 +132,6 @@ def documentar_folhanet():
     del folhanet
 
 
-# ------------------------------------------------------------------
-# 4.4 Comparação de tamanho entre as quatro redes
-# ------------------------------------------------------------------
 def tabela_parametros():
     tab_param = pd.DataFrame([{'rede': NOMES_EXIBICAO[n], 'entrada': f'{TAMANHO_ENTRADA[n]}×{TAMANHO_ENTRADA[n]}',
                                'parâmetros (M)': contar_parametros(criar_modelo(n)) / 1e6}

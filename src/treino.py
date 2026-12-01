@@ -1,4 +1,3 @@
-'''Laço de treinamento explícito, avaliação, checkpoints/retomada e busca da LR.'''
 import json
 import math
 import os
@@ -17,44 +16,37 @@ from .modelos import carregar_pretreino, criar_modelo, contar_parametros, defini
 from .utils import definir_sementes, display
 
 
-# ------------------------------------------------------------------
-# 5.1 Funções de uma época de treino e de avaliação
-# ------------------------------------------------------------------
 def calcular_perda(saida, y, criterio):
-    '''Trata a saída dupla da InceptionV3 em modo treino: (logits, aux_logits).'''
     if hasattr(saida, 'aux_logits') and saida.aux_logits is not None:
         perda = criterio(saida.logits, y) + PESO_AUX_INCEPTION * criterio(saida.aux_logits, y)
         return perda, saida.logits
     return criterio(saida, y), saida
 
 def treinar_uma_epoca(modelo, loader, otimizador, escalonador, scaler, criterio):
-    '''Uma passada completa pelo treino. Devolve (perda média, acurácia).
-    Atenção: a acurácia de treino é medida COM aumento de dados e dropout ativos.'''
-    modelo.train()                                   # ativa dropout e BN em modo treino
+    modelo.train()                                   
     soma_perda, acertos, n = 0.0, 0, 0
     for x, y in tqdm(loader, desc='  treino', leave=False):
         x = x.to(DEVICE, non_blocking=True, memory_format=torch.channels_last)
         y = y.to(DEVICE, non_blocking=True)
-        otimizador.zero_grad(set_to_none=True)       # zera os gradientes do lote anterior
+        otimizador.zero_grad(set_to_none=True)      
         with torch.autocast(device_type=DEVICE.type, dtype=torch.float16, enabled=USAR_AMP):
-            saida = modelo(x)                        # (1) forward
-            perda, logits = calcular_perda(saida, y, criterio)   # (2) entropia cruzada
-        scaler.scale(perda).backward()               # (3) retropropagação (com escala p/ float16)
-        scaler.unscale_(otimizador)                  # desfaz a escala antes de recortar
+            saida = modelo(x)                        
+            perda, logits = calcular_perda(saida, y, criterio)  
+        scaler.scale(perda).backward()              
+        scaler.unscale_(otimizador)                  
         nn.utils.clip_grad_norm_(modelo.parameters(), CLIP_GRAD)
-        scaler.step(otimizador)                      # (4) atualização dos pesos
+        scaler.step(otimizador)                      
         scaler.update()
-        escalonador.step()                           # (5) LR do próximo lote
+        escalonador.step()                           
         # estatísticas da época
         soma_perda += perda.item() * y.size(0)
         acertos += (logits.argmax(1) == y).sum().item()
         n += y.size(0)
     return soma_perda / n, acertos / n
 
-@torch.no_grad()                                     # sem gradientes: mais rápido e econômico
+@torch.no_grad()                                     
 def avaliar(modelo, loader, criterio):
-    '''Avalia o modelo e devolve perda, acurácia, F1 macro, probabilidades softmax e rótulos.'''
-    modelo.eval()                                    # desliga dropout; BN usa as médias acumuladas
+    modelo.eval()                                   
     soma_perda, todas_probs, todos_rotulos = 0.0, [], []
     for x, y in tqdm(loader, desc='  avaliação', leave=False):
         x = x.to(DEVICE, non_blocking=True, memory_format=torch.channels_last)
@@ -63,7 +55,7 @@ def avaliar(modelo, loader, criterio):
             logits = modelo(x)
         logits = logits.float()
         soma_perda += criterio(logits, y).item() * y.size(0)
-        todas_probs.append(torch.softmax(logits, dim=1).cpu())   # p(c|x) para cada classe
+        todas_probs.append(torch.softmax(logits, dim=1).cpu())   
         todos_rotulos.append(y.cpu())
     probs = torch.cat(todas_probs).numpy()
     rotulos = torch.cat(todos_rotulos).numpy()
@@ -74,24 +66,13 @@ def avaliar(modelo, loader, criterio):
             'probs': probs, 'rotulos': rotulos}
 
 
-# ------------------------------------------------------------------
-# 5.2 Treino completo com parada antecipada, checkpoints e retomada
-# ------------------------------------------------------------------
 def salvar_atomico(objeto, caminho):
-    '''Salva num arquivo temporário e renomeia: se a sessão cair no meio do
-    salvamento, o checkpoint anterior continua íntegro.'''
     tmp = caminho.with_suffix('.tmp')
     torch.save(objeto, tmp)
     os.replace(tmp, caminho)
 
 def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, paciencia=None,
                    pretreinado=False, pesos=None, nome_pesos=None, config=None):
-    '''Treina `nome_modelo` (do zero ou com ajuste fino) e devolve um resumo da execução.
-    - pretreinado=True: pesos oficiais da ImageNet-1k (Exp. 2).
-    - pesos=<caminho>: pesos de um pré-treino próprio (Exp. 4); `nome_pesos` descreve a origem.
-    - config: variação da FolhaNet (só na busca de topologia); None = versão em uso.
-    - Se a execução já terminou (concluido.json), apenas devolve o resumo.
-    - Se existe ultimo.pt, RETOMA da última época salva.'''
     ajuste_fino = pretreinado or pesos is not None
     if lr is None:
         lr = LR_AJUSTE if ajuste_fino else LR
@@ -108,7 +89,7 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
     dir_run.mkdir(parents=True, exist_ok=True)
     arq_fim, arq_ultimo, arq_melhor = dir_run / 'concluido.json', dir_run / 'ultimo.pt', dir_run / 'melhor.pt'
 
-    if arq_fim.exists():                                        # já treinado: nada a fazer
+    if arq_fim.exists():                                       
         print(f'✔ {run_id} já concluído.')
         return json.loads(arq_fim.read_text())
 
@@ -118,7 +99,6 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
     loader_treino, gerador = bd.criar_loader_treino(TAMANHO_ENTRADA[nome_modelo], semente)
     loader_val = bd.criar_loader_avaliacao(bd.df_val, TAMANHO_ENTRADA[nome_modelo])
 
-    # Modelo, perda, otimizador, escalonador de LR e escalador da precisão mista
     modelo = criar_modelo(nome_modelo, pretreinado=pretreinado, config=config)
     if pesos is not None:
         carregar_pretreino(modelo, pesos)
@@ -129,10 +109,10 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
     passos_totais = max_epocas * len(loader_treino)
     passos_aquec = max(1, min(EPOCAS_AQUECIMENTO * len(loader_treino), passos_totais - 1))
     def fator_lr(passo):
-        if passo < passos_aquec:                                # aquecimento linear
+        if passo < passos_aquec:                                
             return (passo + 1) / passos_aquec
         progresso = (passo - passos_aquec) / max(1, passos_totais - passos_aquec)
-        return 0.5 * (1 + math.cos(math.pi * min(1.0, progresso)))   # decaimento cosseno
+        return 0.5 * (1 + math.cos(math.pi * min(1.0, progresso)))  
     escalonador = torch.optim.lr_scheduler.LambdaLR(otimizador, fator_lr)
     scaler = torch.amp.GradScaler(DEVICE.type, enabled=USAR_AMP)
 
@@ -145,9 +125,9 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
         print(f'↻ Retomando da época {estado["epoca"]} (melhor F1 val até agora: {estado["melhor_f1"]:.4f})')
 
     for epoca in range(estado['epoca'] + 1, max_epocas + 1):
-        if estado['sem_melhora'] >= paciencia:                  # já tinha parado antes da queda
+        if estado['sem_melhora'] >= paciencia:                  
             break
-        # Re-semeia a cada época: ordem dos lotes, aumento de dados e dropout reprodutíveis
+   
         gerador.manual_seed(semente * 1000 + epoca)
         torch.manual_seed(semente * 1000 + epoca)
         if DEVICE.type == 'cuda':
@@ -167,7 +147,6 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
             'perda_val': val['perda'], 'acc_val': val['acuracia'], 'f1_val': val['f1_macro'],
             'tempo_treino_s': t_treino, 'tempo_val_s': t_val, 'mem_gpu_mb': mem})
 
-        # Critério de decisão: F1 macro de VALIDAÇÃO
         melhorou = val['f1_macro'] > estado['melhor_f1']
         if melhorou:
             estado.update(melhor_f1=val['f1_macro'], melhor_epoca=epoca, sem_melhora=0)
@@ -176,7 +155,6 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
             estado['sem_melhora'] += 1
         estado['epoca'] = epoca
 
-        # Checkpoint de TODA época (para retomar) e histórico em CSV
         salvar_atomico({'modelo': modelo.state_dict(), 'otimizador': otimizador.state_dict(),
                         'escalonador': escalonador.state_dict(), 'scaler': scaler.state_dict(),
                         'estado': estado}, arq_ultimo)
@@ -207,7 +185,6 @@ def treinar_modelo(nome_modelo, experimento, semente, lr=None, max_epocas=None, 
     return resumo
 
 def listar_execucoes(apenas_concluidas=True):
-    '''Resumos de todas as execuções previstas em EXPERIMENTOS que já terminaram.'''
     execucoes = []
     for exp, redes in EXPERIMENTOS.items():
         for rede, sementes in redes.items():
@@ -219,12 +196,7 @@ def listar_execucoes(apenas_concluidas=True):
                     print(f'⚠ ainda não treinada: {exp}_{rede}_s{s}')
     return execucoes
 
-# ------------------------------------------------------------------
-# 6.1 Busca da LR na ResNet-18 (uma para o treino do zero e outra para o ajuste fino)
-# ------------------------------------------------------------------
 def buscar_lr(pretreinado=False):
-    '''Define a LR usada por treinar_modelo: carrega o .json já salvo, faz a busca
-    (se BUSCAR_LR) ou mantém a LR padrão do config.'''
     global LR, LR_AJUSTE
     sufixo = '_ajuste' if pretreinado else ''
     grade = GRADE_LR_AJUSTE if pretreinado else GRADE_LR
@@ -257,14 +229,7 @@ def buscar_lr(pretreinado=False):
     else:
         LR = lr
 
-# ------------------------------------------------------------------
-# 6.2 Busca da topologia própria: variações da FolhaNet (item 4.1.4)
-# ------------------------------------------------------------------
 def buscar_topologia():
-    '''Treina cada variação de VARIACOES_FOLHANET por EPOCAS_VARIACAO épocas (semente principal,
-    LR do treino do zero) e escolhe a de maior F1 macro de validação. A escolha fica em
-    topologia_escolhida.json e passa a ser a FolhaNet dos Exp. 3 e 4 (e da análise).
-    Se o .json já existe, só o carrega. Chame depois de buscar_lr().'''
     arq = DIR_SAIDA / 'topologia_escolhida.json'
     if arq.exists():
         escolha = json.loads(arq.read_text(encoding='utf-8'))
@@ -283,7 +248,6 @@ def buscar_topologia():
         tab_topo = pd.DataFrame(resultados)
         tab_topo.to_csv(DIR_TAB / 'busca_topologia.csv', index=False)
         display(tab_topo)
-        # maior F1 macro de validação; em empate, a de menos parâmetros (rede pensada para celular)
         vencedora = tab_topo.sort_values(['melhor_f1_val', 'parametros'], ascending=[False, True]).iloc[0]
         escolha = {'nome': vencedora['variacao'], 'config': VARIACOES_FOLHANET[vencedora['variacao']],
                    'parametros': int(vencedora['parametros']), 'variacoes': list(VARIACOES_FOLHANET),

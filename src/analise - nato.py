@@ -1,6 +1,4 @@
-'''Análise dos resultados (itens A1 a A6), McNemar e escolha do modelo final.
-As contas ficam em metricas.py e as figuras em graficos.py; aqui ficam as tabelas
-e a ordem da análise (rodar_analise, no fim do arquivo).'''
+
 import json
 
 import numpy as np
@@ -23,8 +21,6 @@ from .pretreino import RUN_ID as RUN_PRETREINO
 from .treino import avaliar, listar_execucoes
 from .utils import display, Markdown
 
-# Classes a exibir na galeria (14.2): None = as 5 de pior F1 no modelo final;
-# ou uma lista de nomes de pasta; ou 'todas' (gera 38 figuras).
 CLASSES_EXEMPLOS = None
 
 # Ordem de exibição dos modelos (experimento, rede) nas tabelas e gráficos
@@ -47,9 +43,6 @@ def ajustar_holm(tab):
     return tab
 
 
-# ------------------------------------------------------------------
-# 9.2 Tabela-resumo do treinamento
-# ------------------------------------------------------------------
 def etapa_da_execucao(nome):
     '''Classifica uma pasta de checkpoint pela etapa do projeto (para somar o tempo de GPU).'''
     if nome.startswith('buscaLR'):
@@ -68,8 +61,6 @@ def resumo_treinamento(EXECUCOES):
     display(tab_treino.style.format({'melhor_f1_val': '{:.4f}', 'tempo_medio_epoca_s': '{:.0f}',
                                      'tempo_total_min': '{:.0f}'}))
 
-    # Tempo de GPU de TODO o projeto (o relatório exige incluir o pré-treino do Exp. 4):
-    # buscas de LR e de topologia, pré-treino e os treinos dos experimentos.
     linhas = []
     for arq in sorted(DIR_CKPT.glob('*/concluido.json')):
         r = json.loads(arq.read_text())
@@ -89,9 +80,6 @@ def resumo_treinamento(EXECUCOES):
         print(f'Tempo total de GPU do projeto: {tab_gpu.loc["TOTAL", "tempo_h"]:.1f} h')
 
 
-# ------------------------------------------------------------------
-# 9.3 Pré-treino do Exp. 4 no Tiny ImageNet (item 4.1 do enunciado)
-# ------------------------------------------------------------------
 def resumo_pretreino():
     '''Base de origem, resolução, épocas, tempo de GPU e acurácia na validação da base de origem.'''
     arq = DIR_CKPT / RUN_PRETREINO / 'concluido.json'
@@ -113,9 +101,7 @@ def resumo_pretreino():
     graficos.curvas_pretreino(pd.read_csv(DIR_HIST / f'{RUN_PRETREINO}.csv'), r)
 
 
-# ------------------------------------------------------------------
-# 10.1 Predições de validação e teste (calculadas uma vez e guardadas)
-# ------------------------------------------------------------------
+
 def obter_predicoes(execucao, conjunto, DADOS_CONJ):
     '''Carrega (ou calcula e salva) as probabilidades softmax do melhor checkpoint.'''
     arq = DIR_PRED / f'{execucao["run_id"]}_{conjunto}.npz'
@@ -140,9 +126,6 @@ def calcular_predicoes(EXECUCOES, CONJUNTOS, DADOS_CONJ):
     return PRED
 
 
-# ------------------------------------------------------------------
-# 10.3 Tabela por execução (rede × semente) em validação e teste  [A1]
-# ------------------------------------------------------------------
 def tabela_por_execucao(EXECUCOES, PRED, CONJUNTOS):
     linhas = []
     for ex in EXECUCOES:
@@ -175,9 +158,6 @@ def escolher_modelo_final(tab_exec, EXECUCOES):
     return MELHOR_RUN, MELHOR, MELHOR_POR_EXP
 
 
-# ------------------------------------------------------------------
-# 10.4 Resultados POR REDE: média ± desvio padrão entre sementes  [A1]
-# ------------------------------------------------------------------
 def tabela_por_rede(tab_exec, CONJUNTOS, MELHOR):
     linhas_rede = []
     for (exp, rede), g in tab_exec.groupby(['experimento', 'rede'], sort=False):
@@ -194,7 +174,6 @@ def tabela_por_rede(tab_exec, CONJUNTOS, MELHOR):
         linha['_chave'] = (exp, rede)
         linhas_rede.append(linha)
     tab_rede = pd.DataFrame(linhas_rede)
-    # A "melhor rede" é um MODELO (experimento + rede): a ResNet-18 do Exp. 1 e a do Exp. 2 são modelos diferentes
     i_melhor = tab_rede._f1_val_media.idxmax()
     melhor = tab_rede.loc[i_melhor, '_chave']
     tab_vis = tab_rede.drop(columns=['_f1_val_media', '_chave'])
@@ -209,19 +188,12 @@ def tabela_por_rede(tab_exec, CONJUNTOS, MELHOR):
     return melhor
 
 
-# ------------------------------------------------------------------
-# 10.7 Valor da transferência de aprendizado  [A2]
-# ------------------------------------------------------------------
-# Cada par isola o efeito do pré-treinamento numa arquitetura: (exp. do zero, exp. pré-treinado, rede)
 PARES_TRANSFERENCIA = [(exp1.NOME, exp2.NOME, 'resnet18'),
                        (exp1.NOME, exp2.NOME, 'inception_v3'),
                        (exp1.NOME, exp2.NOME, 'vgg16_bn'),
                        (exp3.NOME, exp4.NOME, 'folhanet')]
-FRAC_CONVERGENCIA = 0.99   # "convergiu" = 1ª época com F1 val >= 99% da melhor F1 val da execução
-
+FRAC_CONVERGENCIA = 0.99  
 def convergencia(execucao):
-    '''F1 de validação na 1ª época e 1ª época em que a F1 de validação chega a
-    FRAC_CONVERGENCIA da melhor F1 da própria execução (velocidade de convergência).'''
     h = pd.read_csv(DIR_HIST / f'{execucao["run_id"]}.csv')
     alvo = FRAC_CONVERGENCIA * h.f1_val.max()
     return {'f1_epoca1': float(h.f1_val.iloc[0]),
@@ -229,8 +201,6 @@ def convergencia(execucao):
             'melhor_epoca': execucao['melhor_epoca']}
 
 def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
-    '''A2: ganho de F1 macro (pré-treinada - do zero) por arquitetura, McNemar na semente
-    principal e número de épocas até a melhor validação / até convergir.'''
     linhas, linhas_mcnemar, pares_ok = [], [], []
     ids = {ex['run_id'] for ex in EXECUCOES}
     for e_zero, e_pre, rede in PARES_TRANSFERENCIA:
@@ -243,17 +213,14 @@ def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
         linha = {'Rede': NOMES_EXIBICAO[rede], 'comparação': f'{e_zero} → {e_pre}',
                  'sementes': f'{g_zero.semente.nunique()} × {g_pre.semente.nunique()}'}
 
-        # (a) Desempenho final: F1 macro (média ± dp entre sementes) e ganho absoluto
         for conj in CONJUNTOS:
             f_zero = g_zero[g_zero.conjunto == conj].f1_macro
             f_pre = g_pre[g_pre.conjunto == conj].f1_macro
             linha[f'F1 {conj} (do zero)'] = media_dp(f_zero)
             linha[f'F1 {conj} (pré-treinada)'] = media_dp(f_pre)
             linha[f'ganho F1 {conj}'] = f_pre.mean() - f_zero.mean()
-            # ganho relativo no ERRO: quanto da F1 que faltava (1 - F1) o pré-treino recuperou
             linha[f'redução do erro (1-F1) {conj}'] = 1 - (1 - f_pre.mean()) / max(1e-12, 1 - f_zero.mean())
 
-        # (b) Velocidade de convergência
         for rotulo, exp in (('do zero', e_zero), ('pré-treinada', e_pre)):
             conv = pd.DataFrame([convergencia(ex) for ex in EXECUCOES
                                  if ex['experimento'] == exp and ex['rede'] == rede])
@@ -262,7 +229,6 @@ def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
             linha[f'melhor época ({rotulo})'] = media_dp(conv.melhor_epoca, 1)
         linhas.append(linha)
 
-        # (c) McNemar: mesmas imagens, semente principal (A = do zero, B = pré-treinada)
         par = (f'{e_zero}_{rede}_s{SEMENTE_PRINCIPAL}', f'{e_pre}_{rede}_s{SEMENTE_PRINCIPAL}')
         if set(par) <= ids:
             linhas_mcnemar.append({'Rede': NOMES_EXIBICAO[rede], 'conjunto': CONJ,
@@ -286,7 +252,6 @@ def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
                          f'conjunto {CONJ}{aviso}'))
         display(tab_mc.style.format({'estatística': '{:.3f}', 'p-valor': '{:.4g}', 'p-valor (Holm)': '{:.4g}'}))
 
-    # Leitura rápida: o ganho é o mesmo para todas? Pesa mais no final ou na convergência?
     col_ganho = f'ganho F1 {CONJ}'
     for _, r in tab_a2.iterrows():
         print(f'  {r.Rede:20s} ganho F1 ({CONJ}) = {r[col_ganho]:+.4f} | melhor época: '
@@ -297,9 +262,6 @@ def valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ):
     return tab_a2
 
 
-# ------------------------------------------------------------------
-# 10.6 Relatório de classificação (por classe) de cada rede, semente principal
-# ------------------------------------------------------------------
 def relatorios_classificacao(EXECUCOES, PRED, CONJ):
     for ex in EXECUCOES:
         if ex['semente'] != SEMENTE_PRINCIPAL:
@@ -311,12 +273,9 @@ def relatorios_classificacao(EXECUCOES, PRED, CONJ):
                                     target_names=bd.NOMES_CURTOS, digits=4, zero_division=0))
 
 
-# ------------------------------------------------------------------
-# 11.1 Desempenho × custo  [A3]
-# ------------------------------------------------------------------
+
 def tabela_custo(ordem, EXECUCOES, tab_exec, CONJ):
-    '''A3: uma linha por MODELO (experimento + rede), para não misturar do zero com pré-treinada.
-    O tempo de predição depende só da arquitetura (não dos pesos): é medido uma vez por rede.'''
+
     tempos_predicao, linhas_custo = {}, []
     for exp, rede in ordem:
         execs = [ex for ex in EXECUCOES if ex['experimento'] == exp and ex['rede'] == rede]
@@ -343,9 +302,7 @@ def tabela_custo(ordem, EXECUCOES, tab_exec, CONJ):
     return tab_custo
 
 
-# ------------------------------------------------------------------
-# 12.1 Tabela por classe (um-contra-todos)  [A4]
-# ------------------------------------------------------------------
+
 def tabelas_por_classe(MELHOR_POR_EXP, PRED, CONJ):
     TAB_CLASSE = {}
     for exp, ex in MELHOR_POR_EXP.items():
@@ -360,9 +317,7 @@ def tabelas_por_classe(MELHOR_POR_EXP, PRED, CONJ):
     return TAB_CLASSE
 
 
-# ------------------------------------------------------------------
-# 13.2 e 13.3 Modelo final: matriz de confusão e pares mais confundidos  [A5]
-# ------------------------------------------------------------------
+
 def confusoes_modelo_final(PRED, MELHOR_RUN, MELHOR, CONJ):
     K, CLASSES, NOMES_CURTOS = bd.K, bd.CLASSES, bd.NOMES_CURTOS
     d_final = PRED[(MELHOR_RUN, CONJ)]
@@ -374,7 +329,6 @@ def confusoes_modelo_final(PRED, MELHOR_RUN, MELHOR, CONJ):
                      f'semente {MELHOR["semente"]}), F1 macro de validação = {MELHOR["melhor_f1_val"]:.4f}'))
     graficos.matriz_modelo_final(cm_norm, MELHOR, CONJ)
 
-    # 13.3 Os 10 pares de classes mais confundidos e o tipo de cada confusão
     pares = [{'real': NOMES_CURTOS[i], 'predita': NOMES_CURTOS[j], 'n_erros': int(cm_cont[i, j]),
               '% da classe real': cm_norm[i, j] * 100, 'tipo': tipo_confusao(CLASSES[i], CLASSES[j])}
              for i in range(K) for j in range(K) if i != j and cm_cont[i, j] > 0]
@@ -384,14 +338,13 @@ def confusoes_modelo_final(PRED, MELHOR_RUN, MELHOR, CONJ):
     display(Markdown('### 10 pares mais confundidos (modelo final)'))
     display(tab_pares.head(10).reset_index(drop=True).style.format({'% da classe real': '{:.2f}%'}))
 
-    # Distribuição de TODOS os erros por tipo (a direção doença -> sadia fica separada do alarme falso)
     resumo_tipos = tab_pares.groupby('tipo').n_erros.sum().reindex(TIPOS_CONFUSAO).fillna(0).astype(int)
     resumo_tipos.rename_axis('tipo').reset_index().to_csv(DIR_TAB / 'A5_tipos_de_erro.csv', index=False)
     display(Markdown(f'**Total de erros: {int(resumo_tipos.sum())} em {len(y_f)} imagens**'))
     graficos.tipos_de_erro(resumo_tipos)
 
-    # Visão binária doente × sadia, qualquer que seja a cultura (discussão crítica, item 1):
-    # quantas folhas doentes o app chamaria de sadias (o erro mais caro) e quantos alarmes falsos.
+
+
     sadia = np.array([bd.eh_sadia(c) for c in CLASSES])
     real_doente, pred_doente = ~sadia[y_f], ~sadia[pred_f]
     n_doentes, n_sadias = int(real_doente.sum()), int((~real_doente).sum())
@@ -408,9 +361,8 @@ def confusoes_modelo_final(PRED, MELHOR_RUN, MELHOR, CONJ):
     return d_final, y_f, resumo_tipos
 
 
-# ------------------------------------------------------------------
-# 14.1 Contagem de VP, FP, FN, VN de todas as classes (modelo final)
-# ------------------------------------------------------------------
+
+
 def vp_fp_fn_vn_modelo_final(y_f, d_final, MELHOR, CONJ):
     tab_final = tabela_por_classe(y_f, d_final['probs'])
     tab_final.to_csv(DIR_TAB / f'vp_fp_fn_vn_modelo_final_{CONJ}.csv', index=False)
@@ -418,9 +370,9 @@ def vp_fp_fn_vn_modelo_final(y_f, d_final, MELHOR, CONJ):
     return tab_final
 
 
-# ------------------------------------------------------------------
-# 14.2 e 14.3 Galerias de exemplos VP / FP / FN / VN
-# ------------------------------------------------------------------
+
+
+
 def galerias_exemplos(tab_final, y_f, d_final, MELHOR, MELHOR_RUN, MELHOR_POR_EXP, TAB_CLASSE, PRED,
                       DADOS_CONJ, CONJ):
     CLASSES = bd.CLASSES
@@ -438,7 +390,6 @@ def galerias_exemplos(tab_final, y_f, d_final, MELHOR, MELHOR_RUN, MELHOR_POR_EX
                                                   f'F1_c = {tab_final.F1[c]:.4f}')
         graficos.salvar_figura(fig, f'12_exemplos_vp_fp_fn_vn_{CLASSES[c]}'); graficos.plt.show()
 
-    # 14.3 Os mesmos exemplos para a melhor execução de CADA experimento (pior classe de cada uma)
     for exp, ex in MELHOR_POR_EXP.items():
         if ex['run_id'] == MELHOR_RUN:
             continue                                           # já exibido acima
@@ -450,9 +401,6 @@ def galerias_exemplos(tab_final, y_f, d_final, MELHOR, MELHOR_RUN, MELHOR_POR_EX
         graficos.salvar_figura(fig, f'12_exemplos_{ex["run_id"]}_{CLASSES[c]}'); graficos.plt.show()
 
 
-# ------------------------------------------------------------------
-# 15.1 Desempenho em culturas de classe única × culturas com várias condições  [A6]
-# ------------------------------------------------------------------
 def especie_ou_sintoma(MELHOR_POR_EXP, PRED, TAB_CLASSE, CONJ):
     cultura_idx = np.array([bd.separar_classe(c)[0] for c in bd.CLASSES])
     grupo_classe = np.where(np.isin(cultura_idx, bd.CULTURAS_UNICAS), 'classe única (espécie basta)',
@@ -491,9 +439,6 @@ def especie_ou_sintoma(MELHOR_POR_EXP, PRED, TAB_CLASSE, CONJ):
     graficos.especie_vs_sintoma(dados_plot)
 
 
-# ------------------------------------------------------------------
-# 16.1 Teste de McNemar: Exp. 1 × Exp. 3
-# ------------------------------------------------------------------
 def mcnemar_exp1_vs_exp3(EXECUCOES, MELHOR_POR_EXP, PRED, CONJ):
     E1, E3 = exp1.NOME, exp3.NOME
     ids = {ex['run_id'] for ex in EXECUCOES}
@@ -519,9 +464,6 @@ def mcnemar_exp1_vs_exp3(EXECUCOES, MELHOR_POR_EXP, PRED, CONJ):
         print('Treine as redes dos dois experimentos para rodar o McNemar.')
 
 
-# ------------------------------------------------------------------
-# 17.1 Quadro-resumo e destaque do modelo final
-# ------------------------------------------------------------------
 def resumo_modelo_final(tab_exec, tab_custo, tab_final, resumo_tipos, EXECUCOES, MELHOR_RUN, MELHOR, CONJ):
     final_val = tab_exec[(tab_exec.run_id == MELHOR_RUN) & (tab_exec.conjunto == 'val')].iloc[0]
     final_conj = tab_exec[(tab_exec.run_id == MELHOR_RUN) & (tab_exec.conjunto == CONJ)].iloc[0]
@@ -549,14 +491,9 @@ def resumo_modelo_final(tab_exec, tab_custo, tab_final, resumo_tipos, EXECUCOES,
     print('Todos os artefatos (tabelas .csv, figuras .png, históricos e partição) estão em:', DIR_SAIDA)
 
 
-# ==================================================================
-# Ordem da análise (seções 9 a 17 do notebook)
-# ==================================================================
 def rodar_analise():
-    # 4.3 Documentação da FolhaNet na versão escolhida pela busca (tabela, parâmetros, campo receptivo)
     modelos.documentar_folhanet()
 
-    # 9.1 e 9.2 Curvas de treino, tempo de GPU e pré-treino do Exp. 4
     EXECUCOES = listar_execucoes()
     if not EXECUCOES:
         print('Nenhuma execução concluída: nada a analisar.')
@@ -567,45 +504,36 @@ def rodar_analise():
     resumo_treinamento(EXECUCOES)
     resumo_pretreino()
 
-    # 10.1 Conjunto usado nas análises finais e predições
     CONJ = 'teste' if LIBERAR_TESTE else 'val'
     CONJUNTOS = ['val'] + (['teste'] if LIBERAR_TESTE else [])
     DADOS_CONJ = {'val': bd.df_val, 'teste': bd.df_teste}
     print(f'Análises finais sobre: {CONJ.upper()}' + ('' if LIBERAR_TESTE else '  (teste ainda bloqueado)'))
     PRED = calcular_predicoes(EXECUCOES, CONJUNTOS, DADOS_CONJ)
 
-    # 10.3 a 10.6 A1: tabela geral e modelo final
     tab_exec = tabela_por_execucao(EXECUCOES, PRED, CONJUNTOS)
     MELHOR_RUN, MELHOR, MELHOR_POR_EXP = escolher_modelo_final(tab_exec, EXECUCOES)
     melhor_modelo = tabela_por_rede(tab_exec, CONJUNTOS, MELHOR)
-    # Modelos = pares (experimento, rede) já treinados, na ordem Exp. 1..4
     presentes = set(zip(tab_exec.experimento, tab_exec.rede))
     ordem = [(e, r) for e in ORDEM_EXPS for r in ORDEM_REDES if (e, r) in presentes]
     graficos.metricas_por_rede(tab_exec, ordem, CONJ, melhor_modelo)
     relatorios_classificacao(EXECUCOES, PRED, CONJ)
 
-    # A2: valor da transferência (Exp. 1 → 2 em cada consagrada; Exp. 3 → 4 na FolhaNet)
     valor_transferencia(EXECUCOES, tab_exec, PRED, CONJUNTOS, CONJ)
 
-    # 11 A3: desempenho × custo
     tab_custo = tabela_custo(ordem, EXECUCOES, tab_exec, CONJ)
     graficos.f1_vs_tempo(tab_custo, CONJ)
 
-    # 12 A4: métricas por classe e ROC
     TAB_CLASSE = tabelas_por_classe(MELHOR_POR_EXP, PRED, CONJ)
     for exp, ex in MELHOR_POR_EXP.items():
         graficos.plotar_roc(ex, PRED, CONJ)
 
-    # 13 e 14 A5: modelo final
     graficos.matrizes_por_rede(EXECUCOES, PRED, tab_exec, MELHOR_RUN, CONJ)
     d_final, y_f, resumo_tipos = confusoes_modelo_final(PRED, MELHOR_RUN, MELHOR, CONJ)
     tab_final = vp_fp_fn_vn_modelo_final(y_f, d_final, MELHOR, CONJ)
     galerias_exemplos(tab_final, y_f, d_final, MELHOR, MELHOR_RUN, MELHOR_POR_EXP, TAB_CLASSE, PRED,
                       DADOS_CONJ, CONJ)
 
-    # 15 A6: espécie ou sintoma
     especie_ou_sintoma(MELHOR_POR_EXP, PRED, TAB_CLASSE, CONJ)
 
-    # 16 McNemar e 17 resumo
     mcnemar_exp1_vs_exp3(EXECUCOES, MELHOR_POR_EXP, PRED, CONJ)
     resumo_modelo_final(tab_exec, tab_custo, tab_final, resumo_tipos, EXECUCOES, MELHOR_RUN, MELHOR, CONJ)

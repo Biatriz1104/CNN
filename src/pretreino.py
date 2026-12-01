@@ -1,11 +1,4 @@
-'''Pré-treino da equipe (Exp. 4): FolhaNet treinada do zero no Tiny ImageNet.
 
-Tiny ImageNet: 200 classes da ImageNet, 500 imagens de treino e 50 de validação por classe,
-todas em 64×64. O conjunto de teste oficial não tem rótulos, então usamos a validação oficial
-para acompanhar o pré-treino. Não há sobreposição com o PlantVillage.
-
-O pré-treino é feito UMA vez (semente principal). As sementes do Exp. 4 variam só o ajuste fino,
-como no Exp. 2, em que todas as sementes partem dos mesmos pesos da ImageNet-1k.'''
 import json
 import math
 import time
@@ -28,9 +21,6 @@ from .utils import definir_sementes, semear_worker
 RUN_ID = f'pretreino_tiny_folhanet_s{SEMENTE_PRINCIPAL}'
 
 
-# ------------------------------------------------------------------
-# Download (só na primeira vez; ~240 MB)
-# ------------------------------------------------------------------
 def baixar_tiny():
     if (DIR_TINY / 'wnids.txt').exists():
         print('Tiny ImageNet já disponível em', DIR_TINY)
@@ -45,24 +35,19 @@ def baixar_tiny():
         tmp = arq_zip.with_suffix('.tmp')
         urllib.request.urlretrieve(URL_TINY, tmp, reporthook=progresso)
         barra.close()
-        tmp.replace(arq_zip)                        # só vira .zip quando o download termina
+        tmp.replace(arq_zip)                        
     print('Extraindo', arq_zip.name, '...')
     with zipfile.ZipFile(arq_zip) as z:
-        z.extractall(DIR_TINY.parent)               # o zip já contém a pasta tiny-imagenet-200/
+        z.extractall(DIR_TINY.parent)              
     arq_zip.unlink()
 
 
-# ------------------------------------------------------------------
-# Listagem das imagens
-# ------------------------------------------------------------------
 def listar_tiny():
-    '''Devolve (df_treino, df_val, classes) com colunas arquivo (caminho completo) e rotulo.'''
     classes = sorted((DIR_TINY / 'wnids.txt').read_text().split())
     idx = {c: i for i, c in enumerate(classes)}
 
     treino = [{'arquivo': str(arq), 'rotulo': idx[c]}
               for c in classes for arq in sorted((DIR_TINY / 'train' / c / 'images').glob('*.JPEG'))]
-    # val_annotations.txt: arquivo \t classe \t caixa (x0 y0 x1 y1); a caixa não é usada
     anot = pd.read_csv(DIR_TINY / 'val' / 'val_annotations.txt', sep='\t', header=None,
                        usecols=[0, 1], names=['arq', 'classe'])
     val = [{'arquivo': str(DIR_TINY / 'val' / 'images' / a), 'rotulo': idx[c]}
@@ -88,19 +73,19 @@ class TinyDataset(Dataset):
         return len(self.caminhos)
 
     def __getitem__(self, i):
-        imagem = Image.open(self.caminhos[i]).convert('RGB')   # algumas imagens são em tons de cinza
+        imagem = Image.open(self.caminhos[i]).convert('RGB')   
         return self.transformacao(imagem), int(self.rotulos[i])
 
 
 def criar_loaders_tiny(df_tr, df_val, semente):
-    normalizar = T.Normalize(MEDIA_IMAGENET, DESVIO_IMAGENET)  # mesma normalização do protocolo
+    normalizar = T.Normalize(MEDIA_IMAGENET, DESVIO_IMAGENET)  
     tf_treino = T.Compose([
         T.RandomCrop(TAM_PRETREINO, padding=4, padding_mode='reflect'),
         T.RandomHorizontalFlip(),
         T.ToTensor(),
         normalizar,
     ])
-    tf_val = T.Compose([T.ToTensor(), normalizar])            # já está em 64×64
+    tf_val = T.Compose([T.ToTensor(), normalizar])           
     gerador = torch.Generator()
     gerador.manual_seed(semente)
     loader_tr = DataLoader(TinyDataset(df_tr, tf_treino), batch_size=TAM_LOTE_PRETREINO, shuffle=True,
@@ -113,7 +98,6 @@ def criar_loaders_tiny(df_tr, df_val, semente):
 
 @torch.no_grad()
 def avaliar_tiny(modelo, loader, criterio):
-    '''Perda, acurácia top-1 e top-5 na validação do Tiny ImageNet.'''
     modelo.eval()
     soma_perda, top1, top5, n = 0.0, 0, 0, 0
     for x, y in tqdm(loader, desc='  avaliação', leave=False):
@@ -130,12 +114,7 @@ def avaliar_tiny(modelo, loader, criterio):
     return {'perda': soma_perda / n, 'top1': top1 / n, 'top5': top5 / n}
 
 
-# ------------------------------------------------------------------
-# Pré-treino com checkpoints e retomada (mesmo esquema do treinar_modelo)
-# ------------------------------------------------------------------
 def pretreinar_folhanet():
-    '''Pré-treina a FolhaNet no Tiny ImageNet e devolve o caminho dos pesos da MELHOR época
-    (maior top-1 de validação). Se já terminou, só devolve o caminho; se caiu, retoma.'''
     dir_run = DIR_CKPT / RUN_ID
     dir_run.mkdir(parents=True, exist_ok=True)
     arq_fim, arq_ultimo, arq_melhor = dir_run / 'concluido.json', dir_run / 'ultimo.pt', dir_run / 'melhor.pt'

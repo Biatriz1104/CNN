@@ -15,15 +15,11 @@ from .config import *
 from . import dados as bd
 from .modelos import criar_modelo
 
-# Métricas da tabela geral e seus nomes nas tabelas/gráficos
 METRICAS = ['acuracia', 'precisao_macro', 'sensibilidade_macro', 'f1_macro', 'auc_macro']
 ROTULOS_MET = {'acuracia': 'Acurácia', 'precisao_macro': 'Precisão', 'sensibilidade_macro': 'Sensibilidade',
                'f1_macro': 'F1 macro', 'auc_macro': 'AUC macro'}
 
 
-# ------------------------------------------------------------------
-# 10.2 Funções de métricas
-# ------------------------------------------------------------------
 def auc_por_classe(y, probs):
     '''AUC um-contra-todos de cada classe (NaN se a classe não tem positivos ou negativos).'''
     K = bd.K
@@ -36,7 +32,6 @@ def auc_por_classe(y, probs):
     return aucs
 
 def calcular_metricas(y, probs):
-    '''Métricas globais em média macro (todas as 38 classes com o mesmo peso).'''
     pred = probs.argmax(1)
     rotulos = np.arange(bd.K)
     return {'acuracia': accuracy_score(y, pred),
@@ -46,8 +41,6 @@ def calcular_metricas(y, probs):
             'auc_macro': np.nanmean(auc_por_classe(y, probs))}
 
 def f1_macro_rapido(y, pred):
-    '''F1 macro vetorizada a partir da matriz de confusão (mesmo resultado do sklearn,
-    porém muito mais rápida, o que importa nas 1.000 reamostragens do bootstrap).'''
     K = bd.K
     cm = np.bincount(y * K + pred, minlength=K * K).reshape(K, K)
     vp = np.diag(cm)
@@ -65,9 +58,6 @@ def ic_bootstrap_f1(y, probs, n=N_BOOTSTRAP, semente=SEMENTE_PRINCIPAL):
     return np.percentile(valores, [2.5, 97.5])
 
 
-# ------------------------------------------------------------------
-# 10.4 Média ± desvio padrão entre sementes
-# ------------------------------------------------------------------
 def media_dp(serie, casas=4):
     '''"0.9876 ± 0.0012" com 2+ sementes; só a média com 1 semente.'''
     serie = pd.Series(serie, dtype=float)
@@ -75,14 +65,8 @@ def media_dp(serie, casas=4):
         return f'{serie.mean():.{casas}f} ± {serie.std(ddof=1):.{casas}f}'
     return f'{serie.mean():.{casas}f}'
 
-
-# ------------------------------------------------------------------
-# 11.1 Medição do tempo de predição
-# ------------------------------------------------------------------
 @torch.inference_mode()
 def medir_tempo_predicao(rede, dispositivo, n_imgs, lote):
-    '''Segundos para predizer 1.000 imagens. Os pesos não afetam o tempo, então
-    usamos o modelo recém-criado e entradas aleatórias com a resolução da rede.'''
     tam = TAMANHO_ENTRADA[rede]
     modelo = criar_modelo(rede).eval().to(dispositivo)
     x = torch.randn(lote, 3, tam, tam, device=dispositivo)
@@ -92,21 +76,18 @@ def medir_tempo_predicao(rede, dispositivo, n_imgs, lote):
     sincronizar = torch.cuda.synchronize if dispositivo.type == 'cuda' else (lambda: None)
     n_lotes = math.ceil(n_imgs / lote)
     with torch.autocast(device_type=dispositivo.type, dtype=torch.float16, enabled=dispositivo.type == 'cuda'):
-        for _ in range(3):              # aquecimento (alocação de memória, escolha de algoritmos)
+        for _ in range(3):            
             modelo(x)
         sincronizar()
         t0 = time.perf_counter()
         for _ in range(n_lotes):
             modelo(x)
-        sincronizar()                   # espera a GPU terminar antes de parar o cronômetro
+        sincronizar()                   
     dt = time.perf_counter() - t0
     del modelo
     return dt * 1000 / (n_lotes * lote)
 
 
-# ------------------------------------------------------------------
-# 12.1 Tabela por classe (um-contra-todos)
-# ------------------------------------------------------------------
 def tabela_por_classe(y, probs):
     K = bd.K
     pred = probs.argmax(1)
@@ -119,11 +100,7 @@ def tabela_por_classe(y, probs):
                          'AUC': auc_por_classe(y, probs)})
 
 
-# ------------------------------------------------------------------
-# 12.2 Curvas ROC: micro, macro e por classe
-# ------------------------------------------------------------------
 def curvas_roc(y, probs):
-    '''ROC por classe, micro (todas as decisões binárias juntas) e macro (média das curvas).'''
     K = bd.K
     Y = label_binarize(y, classes=np.arange(K))
     fpr, tpr, aucs = {}, {}, np.full(K, np.nan)
@@ -138,11 +115,6 @@ def curvas_roc(y, probs):
     return fpr, tpr, aucs, auc(fpr['micro'], tpr['micro']), auc(fpr['macro'], tpr['macro'])
 
 
-# ------------------------------------------------------------------
-# 13.3 Tipo de cada confusão
-# ------------------------------------------------------------------
-# Tipos de confusão, do mais ao menos grave para um aplicativo de diagnóstico.
-# A direção importa: deixar passar uma doença (doença -> sadia) é diferente de um alarme falso.
 TIPOS_CONFUSAO = ['mesma cultura: doença → sadia (não detectada)',
                   'mesma cultura: sadia → doença (alarme falso)',
                   'mesma cultura: doença × doença',
@@ -159,9 +131,6 @@ def tipo_confusao(real, predita):
     return TIPOS_CONFUSAO[2]
 
 
-# ------------------------------------------------------------------
-# 16.1 Teste de McNemar
-# ------------------------------------------------------------------
 def teste_mcnemar(PRED, run_a, run_b, conjunto):
     da, db = PRED[(run_a, conjunto)], PRED[(run_b, conjunto)]
     assert np.array_equal(da['y'], db['y']), 'As predições precisam ser das mesmas imagens!'
