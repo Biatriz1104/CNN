@@ -5,13 +5,13 @@
   "semente": 44,
   "lr": 0.003,
   "pesos_iniciais": "ImageNet-1k",
-  "melhor_epoca": 20,
-  "melhor_f1_val": 0.9962795360489332,
-  "epocas_treinadas": 26,
-  "parada": "antecipada",
-  "tempo_medio_epoca_s": 171.25777792013608,
-  "tempo_total_min": 101.23709746599198,
-  "mem_gpu_max_mb": 905.39892578125,
+  "melhor_epoca": 27,
+  "melhor_f1_val": 0.9972836762912431,
+  "epocas_treinadas": 30,
+  "parada": "or\u00e7amento",
+  "tempo_medio_epoca_s": 85.3606717745463,
+  "tempo_total_min": 50.06170913378398,
+  "mem_gpu_max_mb": 900.39599609375,
   "n_parametros": 11196006,
-  "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU"
+  "gpu": "Tesla T4"
 }

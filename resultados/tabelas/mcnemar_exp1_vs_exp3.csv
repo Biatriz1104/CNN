@@ -1,0 +1,4 @@
+A,B,"A certo, B errado (b)","A errado, B certo (c)",estatística,p-valor,conclusão (α = 5%),p-valor (Holm),"conclusão (Holm, α = 5%)"
+exp1_resnet18_s42,exp3_folhanet_s42,6,12,6.0,0.237884521484375,sem evidência de diferença,0.47576904296875,sem evidência de diferença
+exp1_inception_v3_s42,exp3_folhanet_s42,11,9,9.0,0.8238029479980469,sem evidência de diferença,0.8238029479980469,sem evidência de diferença
+exp1_vgg16_bn_s42,exp3_folhanet_s42,7,16,7.0,0.0931396484375,sem evidência de diferença,0.2794189453125,sem evidência de diferença

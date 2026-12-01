@@ -1,2 +1,5 @@
-Rede,conjunto,A,B,"A certo, B errado (b)","A errado, B certo (c)",estatística,p-valor,conclusão (α = 5%)
-FolhaNet (própria),val,exp3_folhanet_s42,exp4_folhanet_s42,19,3,3.0,0.0008554458618164062,diferença significativa
+Rede,conjunto,A,B,"A certo, B errado (b)","A errado, B certo (c)",estatística,p-valor,conclusão (α = 5%),p-valor (Holm),"conclusão (Holm, α = 5%)"
+ResNet-18,teste,exp1_resnet18_s42,exp2_resnet18_s42,15,18,0.12121212121212122,0.7277235466695502,sem evidência de diferença,1.0,sem evidência de diferença
+InceptionV3,teste,exp1_inception_v3_s42,exp2_inception_v3_s42,26,11,5.297297297297297,0.021358540433834634,diferença significativa,0.0640756213015039,sem evidência de diferença
+VGG-16 (BN),teste,exp1_vgg16_bn_s42,exp2_vgg16_bn_s42,14,15,0.0,1.0,sem evidência de diferença,1.0,sem evidência de diferença
+FolhaNet (própria),teste,exp3_folhanet_s42,exp4_folhanet_s42,24,8,7.03125,0.008009942329880018,diferença significativa,0.03203976931952007,diferença significativa
