@@ -7,6 +7,8 @@ Uso (a partir da raiz do projeto):
     python main.py treino --exp exp1 exp2   # só os experimentos escolhidos
     python main.py analise               # tabelas e figuras A1 a A6, McNemar e modelo final
     python main.py tudo                  # dados, treino e análise em sequência
+    python main.py prever foto.jpg       # demo: o modelo final classifica uma imagem nova
+    python main.py prever foto.jpg --modelo exp3_folhanet_s42 --mostrar
 Acrescente --rapido para um teste com ~10% dos dados e 2 épocas (resultados em pasta separada).
 '''
 import argparse
@@ -20,10 +22,16 @@ import matplotlib.pyplot as plt
 
 def main():
     parser = argparse.ArgumentParser(description='PP02: doenças foliares com CNNs')
-    parser.add_argument('etapa', choices=['verificar', 'dados', 'treino', 'analise', 'tudo'])
+    parser.add_argument('etapa', choices=['verificar', 'dados', 'treino', 'analise', 'tudo', 'prever'])
+    parser.add_argument('imagens', nargs='*', help='(prever) imagens ou pastas a classificar')
     parser.add_argument('--exp', nargs='+', help='experimentos a treinar, ex.: --exp exp1 exp2')
     parser.add_argument('--rapido', action='store_true', help='teste curto, não vale como resultado')
+    parser.add_argument('--modelo', help='(prever) execução a usar, ex.: exp3_folhanet_s42; padrão: modelo final')
+    parser.add_argument('--top', type=int, default=5, help='(prever) quantas classes mostrar (padrão: 5)')
+    parser.add_argument('--mostrar', action='store_true', help='(prever) abre a figura numa janela')
     args = parser.parse_args()
+    if args.imagens and args.etapa != 'prever':
+        parser.error('imagens só são aceitas na etapa "prever"')
     etapa = args.etapa
     # Precisa vir antes de importar o config. Os processos do DataLoader herdam a variável.
     if args.rapido:
@@ -37,6 +45,11 @@ def main():
     if etapa == 'verificar':
         from src import verificar
         verificar.rodar()
+        return
+
+    if etapa == 'prever':                   # não precisa da base: só do particao.csv e do melhor.pt
+        from src import prever
+        prever.rodar(args.imagens, run_id=args.modelo, top_k=args.top, mostrar=args.mostrar)
         return
 
     from src import analise, dados, graficos, modelos, treino

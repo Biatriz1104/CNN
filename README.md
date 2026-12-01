@@ -2,6 +2,21 @@
 
 Projeto de Machine Learning (RUS0310, PP02) que classifica doenças em folhas de plantas com redes neurais convolucionais, usando a base **PlantVillage** colorida (38 classes).
 
+- **Repositório público:** https://github.com/Biatriz1104/CNN
+- **Relatório técnico:** [`relatorio/relatorio.tex`](relatorio/relatorio.tex) (figuras em `relatorio/figuras/`; `relatorio/relatorio_overleaf.zip` sobe direto no Overleaf em *New Project → Upload Project*)
+
+```powershell
+git clone https://github.com/Biatriz1104/CNN.git
+cd CNN
+```
+
+## 📌 Estado da entrega
+
+- **Treinos:** as 16 execuções dos 4 experimentos terminaram, e também as buscas de LR e de topologia e o pré-treino no Tiny ImageNet. Os históricos de todas estão em `resultados/historicos/`.
+- **Análise (A1 a A6):** calculada na **validação**. O conjunto de teste não chegou a ser avaliado (`LIBERAR_TESTE = False` em `src/config.py`).
+- **Predições salvas** (`resultados/predicoes/*.npz`): 7 das 16 execuções (VGG-16 do Exp. 2 e as seis FolhaNet dos Exp. 3 e 4). As métricas que dependem delas (precisão, sensibilidade, AUC, por classe, matriz de confusão, McNemar) cobrem só essas execuções; acurácia e F1 das 16 vêm dos históricos.
+- Essas limitações estão declaradas no relatório (Seção "Escopo da análise" e "Limitações").
+
 ## 🧪 Experimentos
 
 | Experimento | Redes | Pesos iniciais | Treino na PlantVillage |
@@ -38,6 +53,8 @@ Projeto de Machine Learning (RUS0310, PP02) que classifica doenças em folhas de
 │       ├── exp2.py
 │       ├── exp3.py
 │       └── exp4.py
+├── resultados/              # artefatos: partição, históricos, predições, tabelas e figuras
+├── relatorio/               # relatório em LaTeX e as figuras que ele usa
 ├── requirements.txt
 └── README.md
 ```
@@ -147,7 +164,7 @@ O conjunto de **teste** só é usado uma vez, com os 8 modelos prontos. Depois q
 1. Em `src/config.py`, mude para `LIBERAR_TESTE = True` (depois disso nenhuma decisão pode ser revista).
 2. Rode `python main.py analise`.
 
-> A etapa `analise` ainda precisa de ajustes antes da versão final: o A3 e o gráfico de métricas por rede agrupam só por rede (misturam Exp. 1 com 2 e Exp. 3 com 4), e o tempo total de GPU não inclui o pré-treino do Exp. 4.
+A análise usa, para cada execução, o `melhor.pt` (para calcular as predições) **ou** as predições já salvas em `resultados/predicoes/`. Para liberar o teste, é preciso ter o `melhor.pt` das execuções (as predições de teste ainda não existem).
 
 ## 📦 Saídas
 
@@ -164,4 +181,20 @@ Ficam em `resultados/`:
 
 As figuras da análise exploratória (contagem por classe, mosaico, aumento de dados) saem na etapa `dados`; as demais, na etapa `analise`.
 
-A base e os pesos (`.pt`) não são versionados. **Download dos checkpoints:** link a incluir após os treinos.
+## 🔁 Reproduzir as tabelas e figuras sem retreinar
+
+A base e os pesos (`.pt`) não são versionados. Os pesos ficaram nas máquinas em que cada rede foi treinada e **não foram publicados**; no lugar deles, o repositório traz tudo o que a análise precisa:
+
+| O que | Onde | Serve para |
+| --- | --- | --- |
+| Históricos de treino das 16 execuções | `resultados/historicos/` | curvas de aprendizado, resumo do treino, acurácia e F1 de validação de todas as redes (A1 e A2 do relatório) |
+| Resumos de cada execução | `resultados/checkpoints/*/concluido.json` | lista de execuções concluídas, épocas, tempo e memória de GPU |
+| Predições de validação (softmax) | `resultados/predicoes/*.npz` | A1 a A6 das 7 execuções com predições, sem precisar dos pesos |
+| Partição e escolhas das buscas | `resultados/particao.csv`, `resultados/*.json` | mesma partição, mesma LR e mesma topologia |
+
+Passos:
+```powershell
+python main.py dados     # baixa a base (as galerias de exemplos precisam das imagens)
+python main.py analise   # refaz tabelas e figuras a partir dos históricos e das predições salvas
+```
+O treino não roda de novo: as execuções com `concluido.json` são puladas. Os tempos de predição (A3) dependem da máquina em que a análise roda.

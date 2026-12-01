@@ -17,3 +17,5 @@ dados
 _original
 __pycache__/
 .ipynb_checkpoints/
+/relatorio
+/relatorio/*

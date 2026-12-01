@@ -141,25 +141,28 @@ def calcular_predicoes(EXECUCOES, CONJUNTOS, DADOS_CONJ):
 
 
 def execucoes_com_checkpoint(EXECUCOES):
-    """Retorna somente execuções dos Experimentos 1–4 que possuem melhor.pt.
+    """Retorna as execuções dos Experimentos 1–4 que têm predições disponíveis:
+    o melhor.pt (para calculá-las) ou as predições já salvas em predicoes/*.npz.
 
     Os arquivos concluido.json indicam que uma execução terminou, mas nem toda
-    execução concluída possui checkpoint disponível para gerar predições.
-    As análises que dependem de predições devem usar apenas este subconjunto.
+    execução concluída possui checkpoint ou predições para as análises A1–A6.
+    Com os .npz versionados, a análise é refeita sem os pesos e sem retreinar.
     """
+    conjuntos = ['val'] + (['teste'] if LIBERAR_TESTE else [])
     disponiveis = []
     faltantes = []
     for ex in EXECUCOES:
         if ex['experimento'] not in ORDEM_EXPS:
             continue
-        ckpt = DIR_CKPT / ex['run_id'] / 'melhor.pt'
-        if ckpt.exists():
+        tem_pesos = (DIR_CKPT / ex['run_id'] / 'melhor.pt').exists()
+        tem_predicoes = all((DIR_PRED / f'{ex["run_id"]}_{c}.npz').exists() for c in conjuntos)
+        if tem_pesos or tem_predicoes:
             disponiveis.append(ex)
         else:
             faltantes.append(ex['run_id'])
 
     if faltantes:
-        print('⚠ Execuções concluídas sem melhor.pt foram excluídas das análises de predição:')
+        print('⚠ Execuções sem melhor.pt e sem predições salvas foram excluídas das análises de predição:')
         for run_id in faltantes:
             print(f'  - {run_id}')
     return disponiveis

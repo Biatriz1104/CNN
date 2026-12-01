@@ -1,17 +1,14 @@
 % =====================================================================
 % Relatório técnico do PP02 (RUS0310 - Aprendizado de Máquina, 2026.2)
-% ESBOÇO INICIAL. Caixas laranja = PENDENTE (depende do Exp. 4 / análise final).
-%                 Caixas azuis   = PROVISÓRIO (número de validação; trocar pelo do teste).
-% Compilar a partir desta pasta (relatorio/): as figuras são lidas de ../resultados/figuras/.
-% No Overleaf: suba a pasta resultados/figuras e ajuste \DIRFIG abaixo.
+% Versão final, com o conjunto de TESTE avaliado uma única vez (16 modelos congelados).
+% Figuras: ficam em figuras/, ao lado deste arquivo (no Overleaf, suba a pasta junto).
 % =====================================================================
 \documentclass[11pt,a4paper]{article}
-
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[brazil]{babel}
 \usepackage{lmodern}
-\usepackage[margin=2.3cm]{geometry}
+\usepackage[margin=2cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -26,37 +23,16 @@
 \usepackage{hyperref}
 \hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
 
-% ---------------------------------------------------------------------
-% Macros do esboço
-% ---------------------------------------------------------------------
-\newcommand{\DIRFIG}{../resultados/figuras/}
-
-% Caixa de pendência: o que deve entrar aqui quando a análise final rodar
-\newcommand{\pendente}[1]{\par\smallskip\noindent\fcolorbox{orange!80!black}{orange!8}{%
-  \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{PENDENTE:} #1}}\par\smallskip}
-
-% Caixa de número provisório (validação), a confirmar no teste
-\newcommand{\provisorio}[1]{\par\smallskip\noindent\fcolorbox{blue!60!black}{blue!5}{%
-  \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{PROVISÓRIO (validação):} #1}}\par\smallskip}
-
-% Figura que compila mesmo se o .png ainda não existir
-% \figura{arquivo sem .png}{largura relativa}{legenda}{rótulo}
-\newcommand{\figura}[4]{%
-  \begin{figure}[H]\centering
-  \IfFileExists{\DIRFIG #1.png}%
-    {\includegraphics[width=#2\linewidth]{\DIRFIG #1.png}}%
-    {\fbox{\parbox[c][3.2cm][c]{#2\linewidth}{\centering\small\textit{Figura ainda não gerada:}\\
-      \texttt{\detokenize{#1}.png}}}}%
-  \caption{#3}\label{#4}
-  \end{figure}}
+\graphicspath{{figuras/}{./}}   % aceita as imagens em figuras/ ou soltas ao lado do .tex
+\setcounter{tocdepth}{1}   % sumário só com as seções principais
 
 \newcommand{\arq}[1]{\texttt{\detokenize{#1}}}   % nome de arquivo com sublinhados
 \newcommand{\FolhaNet}{FolhaNet}
 
 % =====================================================================
 \title{\textbf{Diagnóstico de Doenças Foliares com Redes Convolucionais\\e Transferência de Aprendizado}\\[4pt]
-\large Projeto Prático 02 --- RUS0310 Aprendizado de Máquina (2026.2)}
-\author{[Integrante 1] \and [Integrante 2] \and [Integrante 3] \and [Integrante 4]\\[4pt]
+\large Projeto Prático 02 ---  Aprendizado de Máquina (2026.2)}
+\author{Beatriz Gomes de Menezes \and Iara Pricila dos Santos da Silva \and William Sousa Lavor \and Carol Lima Fonseca\\[4pt]
 \small Universidade Federal do Ceará --- Campus de Russas}
 \date{Dezembro de 2026}
 
@@ -68,15 +44,18 @@ Este trabalho compara três arquiteturas consagradas (ResNet-18, VGG-16 com norm
 InceptionV3) e uma topologia projetada pela equipe, a \FolhaNet{} (1,51 milhão de parâmetros, 13,5\%
 da ResNet-18), na classificação de 38 classes de folhas da base PlantVillage. Cada arquitetura é
 treinada do zero e com transferência de aprendizado, sob um protocolo idêntico, com a F1 macro de
-validação como única métrica de decisão.
-\pendente{Completar com 2--3 frases de resultado após a análise final: (i) quanto vale a
-transferência e se o ganho é igual entre as arquiteturas (A2); (ii) se a \FolhaNet{} compete com as
-consagradas quando o custo entra na conta (A3); (iii) o principal achado das métricas por classe
-(A4--A6); e o modelo recomendado.}
+validação como única métrica de decisão; o conjunto de teste foi usado uma única vez, com os 16 modelos
+já congelados. A transferência da ImageNet-1k acelerou muito a convergência das consagradas (de 12--18
+para 4--5 épocas até 99\% da melhor F1), mas não melhorou de forma significativa o desempenho final no
+teste em nenhuma delas (McNemar com correção de Holm). O pré-treino da \FolhaNet{} no Tiny ImageNet
+também acelerou a convergência, mas \emph{piorou} a F1 final (teste: 0,9964 $\to$ 0,9946; McNemar com
+Holm, $p=0{,}03$). O modelo final, escolhido pela validação, é a \FolhaNet{} treinada do zero (semente
+42): F1 macro de teste de 0,9962 (IC 95\% de 0,9942 a 0,9980), 19 erros em 8.143 imagens e nenhuma
+folha doente classificada como sadia. No teste, ela empata estatisticamente com as consagradas usando
+1,1\% dos parâmetros da VGG-16 e prevendo 8 vezes mais rápido que ela em CPU, e é o modelo recomendado.
 \end{abstract}
 
 \tableofcontents
-\newpage
 
 % =====================================================================
 \section{Identificação}
@@ -85,40 +64,46 @@ consagradas quando o custo entra na conta (A3); (iii) o principal achado das mé
 \subsection{Equipe e divisão de tarefas}
 
 \begin{table}[H]\centering\small
-\caption{Divisão de tarefas (ajustar ao que cada um efetivamente fez).}
+\caption{Divisão de tarefas}
 \begin{tabularx}{\linewidth}{lX}
 \toprule
 Integrante & Responsabilidades \\
 \midrule
-[Integrante 1] & Pipeline de dados (partição, aumento de dados, análise exploratória); seções 2 e 3 do relatório. \\
-[Integrante 2] & Projeto da \FolhaNet{}, busca de topologia e pré-treino no Tiny ImageNet (Exp.~4); seção 6. \\
-[Integrante 3] & Treinos dos Exp.~1 e 2 (ResNet-18, VGG-16, InceptionV3) e buscas de taxa de aprendizado; seção 5. \\
-[Integrante 4] & Análise dos resultados (A1--A6), discussão crítica, slides e demonstração. \\
+Beatriz  & Pipeline de dados (partição, aumento de dados, análise exploratória); seções 2 e 3 do relatório. \\
+Iara & Projeto da \FolhaNet{}, busca de topologia e pré-treino no Tiny ImageNet (Exp.~4); seção 6. \\
+William & Treinos dos Experimentos (ResNet-18, VGG-16, InceptionV3), buscas de taxa de aprendizado e
+predições de validação e teste; seção 5. \\
+Carol & Análise dos resultados (A1--A6), discussão crítica, slides e demonstração. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+\paragraph{Código-fonte.} Repositório público: \url{https://github.com/Biatriz1104/CNN}. O
+\arq{README.md} traz as instruções de execução (um único comando, \texttt{python main.py tudo}), a
+partição (\arq{particao.csv}), as sementes e todos os artefatos de resultado usados neste relatório,
+incluindo as predições (\emph{softmax}) de validação e de teste das 16 execuções
+(\arq{resultados/predicoes/}), com as quais todas as tabelas e figuras podem ser refeitas sem retreinar.
+A demonstração usa \texttt{python main.py prever foto.jpg} (Seção~\ref{sec:demo}).
+
 \subsection{Uso de ferramentas de inteligência artificial}
-Conforme exigido pelo enunciado, declaramos o uso de ferramentas de IA como apoio:
+Conforme exigido pelo enunciado, declaramos o uso de ferramentas de IA como apoio, indicando o que
+foi gerado e como foi revisado:
 \begin{itemize}
-  \item \textbf{Claude Code (Anthropic)} foi usado para: revisar a topologia própria (sugeriu trocar a
-  segunda convolução do tronco por uma convolução separável, o que reduziu as operações da rede em
-  cerca de 29\%); revisar o código de análise (separar os resultados por experimento e rede, separar os
-  erros doença$\to$sadia dos alarmes falsos, acrescentar a correção de Holm ao McNemar e o tempo total
-  de GPU); e montar o esboço deste relatório.
-  \item Todo trecho gerado foi lido e revisado pela equipe, que [descrever como: execução em modo
-  rápido, conferência das contas de parâmetros, leitura linha a linha etc.].
+  \item \textbf{Claude Code (Anthropic)}: revisão da topologia própria e do código de análise;
+  esboço e versão final deste relatório, incluindo a atualização com os resultados de teste.
+  \item \textcolor{red}{\textbf{[A equipe deve completar: quais partes do código foram geradas com IA e
+  como cada uma foi revisada e testada.]}}
+  \item Os números do relatório foram conferidos com as tabelas \arq{.csv} geradas pelo código
+  (\arq{resultados/tabelas/}).
 \end{itemize}
-\pendente{Completar com qualquer outro uso de IA pela equipe (outras ferramentas, trechos de código,
-texto) e como cada um foi revisado.}
 
 \subsection{Recursos computacionais}
 Os treinos foram feitos com precisão mista (\texttt{torch.autocast}, float16) e checkpoint a cada
-época. Foram usadas mais de uma GPU, o que precisa ser levado em conta ao comparar tempos de treino
+época. Foram usadas duas GPUs, o que precisa ser levado em conta ao comparar tempos de treino
 (Seção~\ref{sec:a3}):
 
 \begin{table}[H]\centering\small
-\caption{GPUs e tempo de GPU por etapa. Valores parciais, lidos dos resumos de treino.}
+\caption{GPUs e tempo de GPU por etapa (\arq{tempo_gpu_total.csv} e resumos de cada execução).}
 \begin{tabular}{llrr}
 \toprule
 Etapa & GPU & Execuções & Tempo (h) \\
@@ -126,18 +111,18 @@ Etapa & GPU & Execuções & Tempo (h) \\
 Busca de LR (treino do zero e ajuste fino) & RTX 5070 Laptop & 6 & 2,0 \\
 Busca de topologia da \FolhaNet{} & RTX 5070 Laptop & 4 & 1,7 \\
 Exp.~1 (do zero) & RTX 5070 Laptop & 5 & 21,1 \\
-Exp.~2 (ImageNet), ResNet-18 e InceptionV3 & RTX 5070 Laptop & 4 & 8,3 \\
-Exp.~2 (ImageNet), VGG-16 & [confirmar GPU] & 1 & $\approx$1,9 \\
+Exp.~2 (ImageNet) & Tesla T4 & 5 & 5,2 \\
 Exp.~3 (\FolhaNet{} do zero) & Tesla T4 & 3 & 2,8 \\
-Pré-treino no Tiny ImageNet (Exp.~4) & [preencher] & 1 & [preencher] \\
-Exp.~4 (\FolhaNet{} pré-treinada) & [preencher] & 3 & [preencher] \\
+Pré-treino no Tiny ImageNet (Exp.~4) & Tesla T4 & 1 & 0,3 \\
+Exp.~4 (\FolhaNet{} pré-treinada) & Tesla T4 & 3 & 2,6 \\
 \midrule
-\textbf{Total} & & & \textbf{[preencher]} \\
+\textbf{Total} & & \textbf{27} & \textbf{35,7} \\
 \bottomrule
 \end{tabular}
 \end{table}
-\pendente{Substituir pela tabela \arq{tempo_gpu_total.csv} gerada pela análise final (já soma buscas,
-pré-treino e os quatro experimentos). Confirmar a GPU da VGG-16 do Exp.~2.}
+As execuções da ResNet-18 e da InceptionV3 do Exp.~2 foram refeitas na Tesla T4, com o mesmo
+protocolo, para que os pesos e as predições ficassem disponíveis para a análise; as execuções anteriores
+(feitas na RTX) foram descartadas e não entram nem no total nem nos resultados.
 
 % =====================================================================
 \section{Fundamentação teórica}
@@ -155,16 +140,11 @@ A camada convolucional resolve os dois problemas com \textbf{conectividade local
 só uma janela $k\times k$) e \textbf{compartilhamento de pesos} (o mesmo filtro percorre a imagem
 inteira).
 
-\paragraph{Economia de parâmetros (conta).} Para uma imagem de entrada $224\times224\times3$
-($150\,528$ valores):
-\begin{itemize}
-  \item uma camada \textbf{densa} com 1.000 neurônios tem $150\,528\times1\,000 + 1\,000 =
-  150\,529\,000$ parâmetros;
-  \item uma camada \textbf{convolucional} com 32 filtros $3\times3$ tem $3\cdot3\cdot3\cdot32 + 32 =
-  896$ parâmetros, independentemente do tamanho da imagem.
-\end{itemize}
-A camada convolucional tem cerca de $168\,000$ vezes menos parâmetros e produz 32 mapas de
-características com a mesma resolução espacial.
+\paragraph{Economia de parâmetros (conta).} Para uma entrada $224\times224\times3$ ($150\,528$
+valores), uma camada \textbf{densa} com 1.000 neurônios tem $150\,528\times1\,000 + 1\,000 =
+150\,529\,000$ parâmetros, enquanto uma camada \textbf{convolucional} com 32 filtros $3\times3$ tem
+$3\cdot3\cdot3\cdot32 + 32 = 896$, independentemente do tamanho da imagem: cerca de $168\,000$ vezes
+menos, produzindo 32 mapas de características com a mesma resolução espacial.
 
 \paragraph{Convolução separável em profundidade.} Usada na \FolhaNet{}, divide a convolução comum
 $3\times3$ de $C$ para $C$ canais ($9C^2$ pesos) em uma convolução \emph{depthwise} (um filtro
@@ -218,10 +198,11 @@ F1_c &= \frac{2\,\text{Precisão}_c\,\text{Sensibilidade}_c}{\text{Precisão}_c+
 A média macro é a média simples sobre as $K=38$ classes, de modo que cada classe pesa o mesmo,
 qualquer que seja o seu tamanho. A curva ROC da classe $c$ traça a taxa de verdadeiros positivos contra
 a de falsos positivos ao variar um limiar sobre $p(c\mid\mathbf{x})$ \cite{fawcett2006}; a AUC resume a
-separação. O \textbf{intervalo de confiança} da F1 macro é obtido por \emph{bootstrap} (1.000
-reamostragens das imagens com reposição, percentis 2,5 e 97,5). O \textbf{teste de McNemar} compara
-dois modelos nas mesmas imagens usando só os desacordos: $b$ (A acerta e B erra) e $c$ (A erra e B
-acerta), com $\chi^2 = (|b-c|-1)^2/(b+c)$ (teste exato binomial quando $b+c<25$).
+separação. O intervalo de confiança de 95\% da F1 macro de teste é obtido por \emph{bootstrap}: as
+8.143 imagens de teste são reamostradas com reposição 1.000 vezes e tomam-se os percentis 2,5 e 97,5. O
+\textbf{teste de McNemar} compara dois modelos nas mesmas imagens usando só os desacordos: $b$ (A acerta
+e B erra) e $c$ (A erra e B acerta), com $\chi^2 = (|b-c|-1)^2/(b+c)$ (teste exato binomial quando
+$b+c<25$); quando há várias comparações do mesmo tipo, os p-valores são corrigidos pelo método de Holm.
 
 % =====================================================================
 \section{Modelagem do problema}
@@ -242,6 +223,7 @@ fortemente desbalanceada (de 152 a 5.507 imagens por classe): um modelo pode err
 classe pequena e quase não perder acurácia, enquanto a F1 macro dá a cada classe o mesmo peso.
 
 \begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[node distance=4mm and 5mm,
   caixa/.style={draw,rounded corners,align=center,font=\small,minimum height=10mm,fill=#1},
   caixa/.default=gray!8, seta/.style={-{Stealth},thick}]
@@ -256,8 +238,9 @@ classe pequena e quase não perder acurácia, enquanto a F1 macro dá a cada cla
 \draw[seta] (base) -- (part); \draw[seta] (part) -- (aum); \draw[seta] (aum) -- (rede);
 \draw[seta] (rede) -- (val); \draw[seta] (val) -- (ckpt); \draw[seta] (ckpt) -- (final); \draw[seta] (final) -- (teste);
 \draw[seta, dashed] (val.east) -- ++(4mm,0) |- node[pos=0.25,right,font=\scriptsize]{parada antecipada} (rede.east);
-\end{tikzpicture}
-\caption{Pipeline do projeto, da imagem bruta à avaliação final.}
+\end{tikzpicture}}
+\caption{Pipeline do projeto, da imagem bruta à avaliação final. O teste só foi avaliado depois que os
+16 modelos e a escolha do modelo final estavam congelados.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -267,12 +250,24 @@ classe pequena e quase não perder acurácia, enquanto a F1 macro dá a cada cla
 
 \subsection{Análise exploratória}
 Usamos a versão colorida da PlantVillage \cite{hughes2015,mohanty2016}, pasta \arq{raw/color} do
-repositório oficial: \textbf{54.284 imagens} RGB de $256\times256$, 14 culturas e 38 classes (26
-doenças e 12 classes sadias). A base é fortemente desbalanceada: a menor classe (batata sadia) tem
+repositório oficial. A pasta tem 54.305 imagens; removemos 21 duplicatas exatas (arquivos idênticos,
+nenhuma com rótulos conflitantes), para que nenhuma imagem caia em dois conjuntos, e ficamos com
+\textbf{54.284 imagens} RGB de $256\times256$, 14 culturas e 38 classes (26 doenças e 12 classes
+sadias). A base é fortemente desbalanceada: a menor classe (batata sadia) tem
 152 imagens e a maior (laranja com \emph{greening}), 5.507, uma razão de cerca de 36 vezes.
 
-\figura{01_contagem_por_classe}{0.95}{Número de imagens por classe (escala a confirmar na figura).}{fig:contagem}
-\figura{02_mosaico_classes}{0.95}{Um exemplo de cada uma das 38 classes.}{fig:mosaico}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\linewidth]{01_contagem_por_classe.jpg}
+    \caption{Número de imagens por classe: de 152 (batata sadia) a 5.507 (laranja com greening).}
+    \label{fig:contagem}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{02_mosaico_classes.jpg}
+    \caption{Um exemplo de cada uma das 38 classes.}
+    \label{fig:mosaico}
+\end{figure}
 
 \paragraph{Estrutura das classes.} Três culturas (mirtilo, framboesa e soja) têm só a classe sadia e
 duas (laranja e abóbora) têm só uma doença. Nessas cinco culturas, reconhecer a espécie basta para
@@ -302,14 +297,19 @@ Brilho e contraste $\pm$15\% & Simula variações de iluminação. \\
 \end{tabularx}
 \end{table}
 
-\figura{03_aumento_de_dados}{0.85}{Exemplos de aumento de dados aplicados a uma mesma imagem de treino.}{fig:aumento}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{03_aumento_de_dados.jpg}
+    \caption{Exemplos de aumento de dados aplicados a uma mesma imagem de treino.}
+    \label{fig:aumento}
+\end{figure}
 
 \subsection{Riscos de vazamento}
 \begin{enumerate}
   \item Mohanty et al.\ \cite{mohanty2016} relatam várias fotos da mesma folha em orientações
   diferentes. Como a partição é por imagem (os nomes de arquivo não identificam a folha), a mesma folha
-  pode aparecer no treino e no teste, o que tende a inflar os resultados. Isso é discutido como
-  limitação.
+  pode aparecer no treino e na validação ou no teste, o que tende a inflar os resultados. Isso é
+  discutido como limitação.
   \item Não usamos cópias da base com aumento de dados \emph{offline} (como a \emph{New Plant Diseases
   Dataset}); o aumento é aplicado apenas em memória, apenas no treino.
 \end{enumerate}
@@ -374,38 +374,71 @@ constam das limitações.
 
 \subsection{Resumo do treino}
 \begin{table}[H]\centering\small
-\caption{Resumo dos treinos dos Exp.~1 e 2 (melhor F1 macro de validação de cada execução).}
+\caption{Resumo dos treinos dos Exp.~1 e 2 (melhor F1 macro de validação registrada durante o treino;
+\arq{resumo_treinamento.csv}).}
+\label{tab:resumo-e12}
 \begin{tabular}{llcccl}
 \toprule
 Exp. & Rede (semente) & Épocas & Melhor época & F1 val. & Parada \\
 \midrule
 1 & ResNet-18 (42 / 43 / 44) & 30 / 30 / 30 & 27 / 25 / 29 & 0,9965 / 0,9953 / 0,9967 & orçamento \\
 1 & VGG-16 BN (42) & 30 & 27 & 0,9953 & orçamento \\
-1 & InceptionV3 (42) & 19 & 13 & 0,9870 & antecipada \\
+1 & InceptionV3 (42) & 19 & 13 & 0,9870$^{*}$ & antecipada \\
 \midrule
-2 & ResNet-18 (42 / 43 / 44) & 27 / 22 / 26 & 21 / 16 / 20 & 0,9967 / 0,9956 / 0,9963 & antecipada \\
+2 & ResNet-18 (42 / 43 / 44) & 30 / 18 / 30 & 28 / 12 / 27 & 0,9965 / 0,9951 / 0,9973 & orç. / antec. / orç. \\
 2 & VGG-16 BN (42) & 22 & 16 & 0,9975 & antecipada \\
-2 & InceptionV3 (42) & 22 & 16 & 0,9972 & antecipada \\
+2 & InceptionV3 (42) & 20 & 14 & 0,9957 & antecipada \\
 \bottomrule
+\multicolumn{6}{l}{\scriptsize $^{*}$ Recalculada a partir do checkpoint salvo, a F1 de validação dessa execução é 0,9980 (ver Seção~\ref{sec:escopo}).}
 \end{tabular}
 \end{table}
-\provisorio{F1 de validação na melhor época, lida dos resumos de treino. Os números oficiais (validação
-e teste) vêm da tabela A1. Observação para a discussão: \textbf{todas} as redes pré-treinadas pararam
-antecipadamente (melhor época entre 16 e 21), enquanto as do zero usaram quase todo o orçamento (exceto
-a InceptionV3). Isso sugere que a transferência acelera a convergência e que as redes do zero talvez
-ainda melhorassem com mais épocas.}
+As redes do zero usaram quase sempre todo o orçamento, com a melhor época entre 25 e 29; a exceção é a
+InceptionV3, que parou na época 19. No Exp.~2, três das cinco execuções pararam antecipadamente
+(ResNet-18 s43 na época 18, VGG-16 na 22 e InceptionV3 na 20), com melhor época entre 12 e 16; as
+ResNet-18 s42 e s44 usaram as 30 épocas, mas chegaram a 99\% da melhor F1 por volta da época 5
+(Figura~\ref{fig:transf-curvas}), e o que veio depois foram ganhos pequenos. O pré-treino, portanto, não
+encurta muito o número de épocas \emph{treinadas} com esse critério de parada, mas encurta muito o
+tempo até um modelo bom, como mostra a Seção~\ref{sec:a2}.
 
 \subsection{Curvas de aprendizado}
-Para cada rede: perda e acurácia em treino e validação e F1 macro de validação por época, com a melhor
-época (verde) e o início do sobreajuste (vermelho: mínimo da perda de validação) marcados.
+As Figuras~\ref{fig:curvas-resnet} a~\ref{fig:curvas-inception} mostram, para cada rede e semente 42,
+a perda e a acurácia em treino e validação e a F1 macro de validação por época, com a melhor época
+(verde) e o início do sobreajuste (vermelho: época de menor perda de validação). As curvas das
+outras sementes estão em \arq{resultados/figuras/} no repositório.
 
-\figura{curvas_exp1_resnet18_s42}{0.95}{ResNet-18, Exp.~1 (do zero), semente 42.}{fig:curva-e1-resnet}
-\figura{curvas_exp2_resnet18_s42}{0.95}{ResNet-18, Exp.~2 (ImageNet), semente 42.}{fig:curva-e2-resnet}
-\pendente{Incluir também as curvas da VGG-16 e da InceptionV3 dos dois experimentos
-(\arq{curvas_exp1_vgg16_bn_s42.png}, \arq{curvas_exp2_vgg16_bn_s42.png},
-\arq{curvas_exp1_inception_v3_s42.png}, \arq{curvas_exp2_inception_v3_s42.png}). Se faltar espaço,
-pôr em apêndice e deixar aqui a figura \arq{04_comparacao_curvas.png}. Para cada uma, comentar
-\emph{onde começa o sobreajuste} (linha vermelha) e se a parada antecipada agiu.}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{curvas_exp1_resnet18_s42.jpg}\\[1mm]
+    \includegraphics[width=0.86\linewidth]{curvas_exp2_resnet18_s42.jpg}
+    \caption{ResNet-18, semente 42: Exp.~1 (do zero, em cima) e Exp.~2 (ImageNet, embaixo).}
+    \label{fig:curvas-resnet}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{curvas_exp1_vgg16_bn_s42.jpg}\\[1mm]
+    \includegraphics[width=0.86\linewidth]{curvas_exp2_vgg16_bn_s42.jpg}
+    \caption{VGG-16 BN, semente 42: Exp.~1 (do zero, em cima) e Exp.~2 (ImageNet, embaixo).}
+    \label{fig:curvas-vgg}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{curvas_exp1_inception_v3_s42.jpg}\\[1mm]
+    \includegraphics[width=0.86\linewidth]{curvas_exp2_inception_v3_s42.jpg}
+    \caption{InceptionV3, semente 42: Exp.~1 (do zero, em cima) e Exp.~2 (ImageNet, embaixo). As
+    curvas do Exp.~1 vêm do histórico de treino (ver a nota da Seção~\ref{sec:escopo}).}
+    \label{fig:curvas-inception}
+\end{figure}
+
+\paragraph{Onde começa o sobreajuste.} Na semente 42, a menor perda de validação ocorre nas épocas
+28 (ResNet-18), 27 (VGG-16) e 19 (InceptionV3) no Exp.~1, e 28, 21 e 18 no Exp.~2. Nas redes do zero,
+ela coincide com o fim do treino (na InceptionV3, a época 19 é a última antes da parada): elas ainda
+não chegaram a sobreajustar. Na ResNet-18 do Exp.~2, ela coincide com a melhor época (28), perto do
+fim do orçamento. Nas pré-treinadas VGG-16 e InceptionV3, ela vem 4 a 5 épocas depois da
+melhor F1 (16 e 14), e a perda fica estável a partir daí, sem subida sustentada: a parada antecipada
+foi acionada pelo platô da F1, antes de um sobreajuste claro. A acurácia de treino fica perto da de
+validação porque é medida com aumento de dados e \emph{dropout} ativos.
 
 % =====================================================================
 \section{Topologia própria (FolhaNet) e Experimentos 3 e 4}
@@ -440,6 +473,7 @@ D8 Kaiming + $\gamma=0$ na última BN de cada ramo & Cada bloco começa como ide
 \end{table}
 
 \begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[node distance=2.5mm,
   b/.style={draw,rounded corners=2pt,align=center,font=\scriptsize,minimum width=19mm,minimum height=11mm,fill=#1},
   b/.default=gray!8, seta/.style={-{Stealth}}]
@@ -452,7 +486,7 @@ D8 Kaiming + $\gamma=0$ na última BN de cada ramo & Cada bloco começa como ide
 \node[b=orange!12, right=of e4] (out) {Pool global\\dropout + densa\\38 classes};
 \foreach \a/\c in {in/t,t/e1,e1/e2,e2/e3,e3/e4,e4/out} \draw[seta] (\a) -- (\c);
 % detalhe do bloco
-\node[b=blue!5, below=9mm of e2, minimum width=26mm] (dw1) {DW $5{\times}5$ (passo $s$)\\+BN+ReLU};
+\node[b=blue!5, below=12mm of t, minimum width=26mm] (dw1) {DW $5{\times}5$ (passo $s$)\\+BN+ReLU};
 \node[b=blue!5, right=of dw1, minimum width=22mm] (pw1) {PW $1{\times}1$\\+BN+ReLU};
 \node[b=blue!5, right=of pw1, minimum width=22mm] (dw2) {DW $5{\times}5$\\+BN+ReLU};
 \node[b=blue!5, right=of dw2, minimum width=22mm] (pw2) {PW $1{\times}1$\\+BN ($\gamma_0=0$)};
@@ -465,7 +499,7 @@ D8 Kaiming + $\gamma=0$ na última BN de cada ramo & Cada bloco começa como ide
 \draw[seta] ([xshift=-3mm]dw1.west) |- (at.west); \draw[seta] (at.east) -| (soma.north);
 \draw[seta] ([xshift=-6mm]dw1.west) -- (dw1.west);
 \node[draw, dashed, inner sep=2mm, fit=(dw1)(pw2)(soma)(at)(relu), label={[font=\scriptsize]below:Bloco residual separável (DW = depthwise, PW = pointwise)}] {};
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Diagrama da \FolhaNet{} (versão final, kernel depthwise $5\times5$). Em cada estágio, o
 primeiro bloco usa passo 2 e muda o número de canais.}
 \label{fig:folhanet}
@@ -529,11 +563,19 @@ como critério, mas não permite afirmar que o kernel $5\times5$ seja de fato su
 limitações.
 
 \subsection{Experimento 3: FolhaNet do zero}
-Mesmo protocolo e mesma LR (0,03) do Exp.~1, com três sementes.
-\provisorio{As três sementes usaram as 30 épocas (melhor época 28, 26 e 29) e chegaram a F1 macro de
-validação de 0,9982, 0,9979 e 0,9981, acima da ResNet-18 do zero (0,9953--0,9967) com 13,5\% dos
-parâmetros. Confirmar com A1 e com o McNemar Exp.~1 $\times$ Exp.~3 no teste antes de concluir.}
-\figura{curvas_exp3_folhanet_s42}{0.95}{\FolhaNet{}, Exp.~3 (do zero), semente 42.}{fig:curva-e3}
+Mesmo protocolo e mesma LR (0,03) do Exp.~1, com três sementes. As três sementes usaram as 30 épocas
+(melhor época 28, 26 e 29) e chegaram a F1 macro de validação de 0,9982, 0,9979 e 0,9981, as maiores
+entre as 16 execuções, empatadas na prática com a InceptionV3 do Exp.~1 recalculada (0,9980), com 6\%
+dos parâmetros dela e 13,5\% dos da ResNet-18. Como nas outras redes do zero, o mínimo da perda de
+validação ocorre nas últimas épocas (29 e 30): não há sobreajuste dentro do orçamento, e mais épocas
+talvez ainda ajudassem.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{curvas_exp3_folhanet_s42.jpg}
+    \caption{\FolhaNet{}, Exp.~3 (do zero), semente 42.}
+    \label{fig:curvas-e3}
+\end{figure}
 
 \subsection{Experimento 4: pré-treino no Tiny ImageNet e ajuste fino}
 \paragraph{Pré-treino.} Como não existem pesos prontos para a \FolhaNet{}, ela foi pré-treinada no
@@ -543,10 +585,19 @@ plantas doentes), na resolução nativa $64\times64$, por 20 épocas fixas (sem 
 4 pixels e espelhamento horizontal. A validação oficial do Tiny ImageNet (50 imagens por classe)
 acompanha o pré-treino; os pesos da época de maior acurácia top-1 são usados.
 
-\pendente{Preencher com \arq{pretreino_tiny_imagenet.csv} e a figura
-\arq{14_pretreino_tiny_imagenet.png}: GPU usada, tempo de GPU do pré-treino, melhor época, acurácia
-\textbf{top-1 e top-5 na validação do Tiny ImageNet} (exigida pelo enunciado). Comentar se a rede
-aprendeu de fato (acaso = 0,5\%).}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{14_pretreino_tiny_imagenet.jpg}
+    \caption{Pré-treino da \FolhaNet{} no Tiny ImageNet ($64\times64$): curvas de treino e validação.}
+    \label{fig:pretreino}
+\end{figure}
+
+\paragraph{Resultado do pré-treino} (\arq{pretreino_tiny_imagenet.csv}, Figura~\ref{fig:pretreino}).
+Numa Tesla T4, em 15,6 min de GPU (43,6 s por época), a rede chegou a acurácia \textbf{top-1 de
+50,96\%} e \textbf{top-5 de 76,34\%} na validação do Tiny ImageNet, na época 20 de 20. Ela aprendeu de
+fato (o acaso seria 0,5\% e 2,5\%), mas a melhor época foi a última, ou seja, o pré-treino ainda não
+tinha convergido, e uma top-1 de 51\% está longe do que redes treinadas por mais tempo atingem nessa
+base: as características transferidas são de qualidade limitada.
 
 \paragraph{Ajuste fino.} A camada de saída de 200 classes é trocada por uma de 38 e a rede inteira é
 ajustada na PlantVillage com o mesmo protocolo do Exp.~2 ($224\times224$, LR 0,003), três sementes, todas
@@ -558,132 +609,521 @@ $2\times2$, onde o kernel $5\times5$ vê sobretudo preenchimento; essas camadas,
 parâmetros, aprendem num regime bem diferente do $7\times7$ do ajuste fino. Além disso, o Tiny ImageNet
 é cerca de 13 vezes menor que a ImageNet-1k.
 
-\pendente{Resumo do treino do Exp.~4 (épocas, melhor época, F1 de validação e tipo de parada das 3
-sementes, de \arq{resumo_treinamento.csv}) e a figura \arq{curvas_exp4_folhanet_s42.png}, comentando
-o sobreajuste.}
+\paragraph{Resultado do treino.} As três sementes (42, 43 e 44) treinaram 27, 30 e 28 épocas, com
+melhor época 21, 24 e 22 e F1 macro de validação de 0,9954, 0,9954 e 0,9950
+(\arq{resumo_treinamento.csv}). Todas pararam antecipadamente e ficaram muito próximas entre si (desvio
+de 0,0002), mas abaixo das três sementes do Exp.~3. O mínimo da perda de validação ocorre nas épocas
+26 a 29, depois da melhor F1: a perda continua caindo devagar enquanto a F1 estaciona, sem sobreajuste
+claro.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\linewidth]{curvas_exp4_folhanet_s42.jpg}
+    \caption{\FolhaNet{}, Exp.~4 (pré-treino no Tiny ImageNet + ajuste fino), semente 42.}
+    \label{fig:curvas-e4}
+\end{figure}
 
 % =====================================================================
 \section{Análise dos resultados}
 % =====================================================================
-Os números de teste foram calculados uma única vez, depois que os oito modelos estavam congelados. O
-modelo final foi escolhido antes, pela F1 macro de validação. A análise está organizada em torno das
-comparações do enunciado: Exp.~1$\times$2 e 3$\times$4 (valor da transferência), Exp.~1$\times$3
-(arquiteturas sem pré-treino) e Exp.~2$\times$4 (que muda dois fatores ao mesmo tempo).
+
+\subsection{Escopo da análise e uso do teste}\label{sec:escopo}
+O modelo final foi escolhido pela F1 macro de validação (Seção~\ref{sec:a5}) e só então o conjunto de
+teste (8.143 imagens) foi avaliado, \textbf{uma única vez}, com os 16 modelos congelados; nenhuma
+decisão foi revista depois disso. Todas as métricas abaixo vêm das predições (\emph{softmax}) salvas das
+16 execuções, em validação e em teste (\arq{resultados/predicoes/}). Os números de validação são
+otimistas, porque a mesma validação escolheu a época, a LR, a topologia e o modelo final; os de teste
+são a estimativa sem viés do desempenho. As curvas e as colunas de convergência (F1 na época 1, épocas
+até 99\% da melhor F1) vêm dos históricos de treino.
+
+\paragraph{Nota sobre o Exp.~1.} Nos Exp.~2 a 4, a F1 de validação recalculada a partir das predições
+coincide exatamente com a registrada no histórico de treino. No Exp.~1, cujas predições foram geradas
+depois do treino a partir dos checkpoints, elas diferem: em até 0,001 na ResNet-18 e na VGG-16, e muito
+na InceptionV3, cuja F1 de validação é \textbf{0,9980 pelas predições} e \textbf{0,9870 pelo histórico}
+(melhor época 13; nenhuma época do histórico passa de 0,987). Não identificamos a causa. Usamos as
+predições nas tabelas de métricas, porque são elas que dão também os números de teste, e assinalamos
+onde a conclusão depende dessa escolha (A2).
+
+A análise está organizada em torno das comparações do enunciado: Exp.~1$\times$2 e 3$\times$4 (valor da
+transferência), Exp.~1$\times$3 (arquiteturas sem pré-treino) e Exp.~2$\times$4 (que muda dois fatores
+ao mesmo tempo).
 
 % ---------------------------------------------------------------------
 \subsection{A1: tabela geral}
 \begin{table}[H]\centering\scriptsize
-\caption{Métricas macro dos oito modelos (média $\pm$ desvio entre sementes; VGG-16 e InceptionV3
-com 1 semente). Fonte: \arq{A1_tabela_geral_por_rede.csv}.}
-\begin{tabular}{clcccccc}
+\caption{Métricas macro dos oito modelos na validação e no teste (média $\pm$ desvio entre sementes;
+VGG-16 e InceptionV3 com 1 semente). IC 95\% da F1 de teste por \emph{bootstrap} (1.000
+reamostragens), semente 42. A AUC macro é maior que 0,9999 em todos os modelos, nos dois conjuntos.
+Fonte: \arq{A1_tabela_geral_por_rede.csv}.}
+\label{tab:a1}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{clcc|ccccc}
 \toprule
-Exp. & Rede & Conj. & Acurácia & Precisão & Sensib. & F1 macro & AUC macro \\
+ & & \multicolumn{2}{c|}{Validação} & \multicolumn{5}{c}{Teste} \\
+Exp. & Rede & Acurácia & F1 macro & Acurácia & Precisão & Sensib. & F1 macro & IC 95\% F1 (s42) \\
 \midrule
-\multirow{2}{*}{1} & \multirow{2}{*}{ResNet-18} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{1} & \multirow{2}{*}{VGG-16 BN} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{1} & \multirow{2}{*}{InceptionV3} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{2} & \multirow{2}{*}{ResNet-18} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{2} & \multirow{2}{*}{VGG-16 BN} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{2} & \multirow{2}{*}{InceptionV3} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{3} & \multirow{2}{*}{\FolhaNet{}} & val & & & & & \\ & & teste & & & & & \\
-\multirow{2}{*}{4} & \multirow{2}{*}{\FolhaNet{}} & val & & & & & \\ & & teste & & & & & \\
+1 & ResNet-18 & 0,9975 $\pm$ 0,0003 & 0,9959 $\pm$ 0,0010 & 0,9974 $\pm$ 0,0005 & 0,9971 $\pm$ 0,0006 & 0,9951 $\pm$ 0,0005 & 0,9961 $\pm$ 0,0005 & [0,9934; 0,9974] \\
+1 & VGG-16 BN & 0,9974 & 0,9963 & 0,9966 & 0,9956 & 0,9940 & 0,9948 & [0,9925; 0,9967] \\
+1 & InceptionV3 & 0,9988 & 0,9980 & \textbf{0,9979} & \textbf{0,9971} & \textbf{0,9969} & \textbf{0,9970} & [0,9954; 0,9984] \\
+\midrule
+2 & ResNet-18 & 0,9979 $\pm$ 0,0006 & 0,9963 $\pm$ 0,0011 & 0,9970 $\pm$ 0,0012 & 0,9963 $\pm$ 0,0013 & 0,9945 $\pm$ 0,0018 & 0,9954 $\pm$ 0,0016 & [0,9931; 0,9975] \\
+2 & VGG-16 BN & 0,9989 & 0,9975 & 0,9967 & 0,9961 & 0,9949 & 0,9955 & [0,9935; 0,9971] \\
+2 & InceptionV3 & 0,9969 & 0,9957 & 0,9961 & 0,9930 & 0,9939 & 0,9935 & [0,9904; 0,9959] \\
+\midrule
+3 & \FolhaNet{} & 0,9987 $\pm$ 0,0003 & \textbf{0,9981 $\pm$ 0,0001} & 0,9977 $\pm$ 0,0001 & 0,9970 $\pm$ 0,0002 & 0,9958 $\pm$ 0,0007 & 0,9964 $\pm$ 0,0004 & [0,9942; 0,9980] \\
+4 & \FolhaNet{} & 0,9971 $\pm$ 0,0001 & 0,9953 $\pm$ 0,0002 & 0,9962 $\pm$ 0,0008 & 0,9950 $\pm$ 0,0013 & 0,9944 $\pm$ 0,0012 & 0,9946 $\pm$ 0,0012 & [0,9916; 0,9960] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{05_metricas_por_rede.jpg}
+    \caption{Métricas macro de teste dos oito modelos (barras hachuradas = pré-treinados; contorno preto =
+    modelo final, escolhido pela validação; barras de erro = desvio entre sementes).}
+    \label{fig:metricas-teste}
+\end{figure}
+
+\paragraph{Interpretação.} No teste, os oito modelos ficam entre 0,9935 e 0,9970 de F1 macro, ou seja,
+entre 16 e 35 erros em 8.143 imagens. As diferenças são da ordem do desvio entre sementes (até 0,0016
+na ResNet-18 do Exp.~2) e os intervalos de confiança se sobrepõem quase todos: na PlantVillage, as oito
+configurações praticamente empatam. Três padrões, porém, aparecem com clareza:
+\begin{itemize}
+  \item \textbf{A validação é otimista.} Do conjunto de validação para o de teste, a F1 cai em sete dos
+  oito modelos, até 0,2 ponto: VGG-16 do Exp.~2 (0,9975 $\to$ 0,9955), InceptionV3 do Exp.~2 (0,9957
+  $\to$ 0,9935) e \FolhaNet{} do Exp.~3 (0,9981 $\to$ 0,9964). É o efeito esperado de escolher épocas e
+  modelos pelo mesmo conjunto em que se mede; o modelo final passa de 8 erros na validação para 19 no
+  teste. Só a ResNet-18 do Exp.~1 fica igual (0,9959 $\to$ 0,9961).
+  \item \textbf{As redes do zero não ficam atrás das pré-treinadas.} Os três primeiros no teste são
+  modelos sem pré-treino: InceptionV3 do Exp.~1 (0,9970), \FolhaNet{} do Exp.~3 (0,9964) e ResNet-18 do
+  Exp.~1 (0,9961). Com 38 mil imagens de treino e 30 épocas, os pesos da ImageNet não trazem ganho final
+  mensurável (A2).
+  \item \textbf{A \FolhaNet{} do zero é a mais estável.} Ela tem o menor desvio entre sementes na
+  validação (0,0001) e no teste (0,0004), contra 0,0005 e 0,0016 da ResNet-18 nos Exp.~1 e 2.
+\end{itemize}
+A F1 macro é sempre menor que a acurácia (0,9964 contra 0,9977 na \FolhaNet{}) porque os poucos erros
+caem desproporcionalmente nas classes pequenas: um único falso negativo na batata sadia (23 imagens de
+teste) derruba a F1 dessa classe para 0,978, mas vale só 1/8.143 na acurácia.
+
+% ---------------------------------------------------------------------
+\subsection{A2: valor da transferência de aprendizado}\label{sec:a2}
+A Tabela~\ref{tab:a2} compara cada arquitetura do zero e pré-treinada; a Figura~\ref{fig:transf-curvas}
+mostra a F1 de validação por época das 16 execuções.
+
+\begin{table}[H]\centering\scriptsize
+\caption{Valor da transferência (média entre sementes; ResNet-18 e \FolhaNet{} com 3 sementes, VGG-16
+e InceptionV3 com 1). F1 das predições (\arq{A2_valor_transferencia.csv}); F1 na época 1, épocas até
+99\% da melhor F1 da própria execução e melhor época, dos históricos de treino.}
+\label{tab:a2}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{3}{c}{F1 macro validação} & \multicolumn{3}{c}{F1 macro teste} & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Rede & zero & pré & ganho & zero & pré & ganho & F1 época 1 & Épocas até 99\% \\
+\midrule
+ResNet-18 (Exp.~1$\to$2) & 0,9959 & 0,9963 & +0,04 & 0,9961 & 0,9954 & $-$0,08 & 0,51 $\to$ 0,91 & 16,3 $\to$ 5,3 \\
+VGG-16 BN (Exp.~1$\to$2) & 0,9963 & 0,9975 & +0,12 & 0,9948 & 0,9955 & +0,07 & 0,51 $\to$ 0,94 & 18 $\to$ 5 \\
+InceptionV3 (Exp.~1$\to$2) & 0,9980$^{*}$ & 0,9957 & $-$0,23 & 0,9970 & 0,9935 & $-$0,35 & 0,14 $\to$ 0,81 & 12 $\to$ 4 \\
+\FolhaNet{} (Exp.~3$\to$4) & 0,9981 & 0,9953 & $-$0,28 & 0,9964 & 0,9946 & $-$0,17 & 0,52 $\to$ 0,42 & 18,3 $\to$ 8,7 \\
+\bottomrule
+\multicolumn{9}{l}{Ganho em pontos de F1 ($\times100$). $^{*}$ Pelo histórico de treino, 0,9870 (ver Seção~\ref{sec:escopo}).}
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{05b_transferencia_curvas.jpg}
+    \caption{F1 macro de validação por época, do zero (cinza) e pré-treinada (cor), para cada
+    arquitetura; os pontos marcam a melhor época de cada execução.}
+    \label{fig:transf-curvas}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Teste de McNemar Exp.~1 $\times$ Exp.~2 e Exp.~3 $\times$ Exp.~4, no teste, semente 42
+(\arq{A2_mcnemar_transferencia.csv}). $b$: do zero acerta e pré-treinada erra; $c$: o contrário.
+P-valores corrigidos por Holm nas quatro comparações.}
+\label{tab:mcnemar-a2}
+\begin{tabular}{lcccc}
+\toprule
+Rede & $b$ & $c$ & $p$ & $p$ (Holm) \\
+\midrule
+ResNet-18 & 15 & 18 & 0,728 & 1,000 \\
+VGG-16 BN & 14 & 15 & 1,000 & 1,000 \\
+InceptionV3 & 26 & 11 & 0,021 & 0,064 \\
+\FolhaNet{} & 24 & 8 & 0,008 & \textbf{0,032} \\
 \bottomrule
 \end{tabular}
 \end{table}
-\pendente{Preencher a tabela com \arq{A1_tabela_geral_por_rede.csv} e acrescentar uma coluna com o
-\textbf{IC 95\% da F1 macro no teste} (bootstrap, 1.000 reamostragens, semente 42). Incluir a figura
-\arq{05_metricas_por_rede.png}. Interpretar: as diferenças entre modelos são maiores que o desvio entre
-sementes e que a largura dos ICs? Se os ICs se sobrepõem, não afirmar superioridade. Comentar a
-diferença entre acurácia e F1 macro (efeito do desbalanceamento).}
 
-% ---------------------------------------------------------------------
-\subsection{A2: valor da transferência de aprendizado}
-\pendente{Tabela com \arq{A2_valor_transferencia.csv}: para ResNet-18, VGG-16, InceptionV3 (Exp.~1$\to$2)
-e \FolhaNet{} (Exp.~3$\to$4), o ganho de F1 macro no teste, a redução relativa do erro ($1-F1$), a F1
-de validação na época 1 e as épocas até a melhor validação. Tabela do McNemar no teste, semente 42
-(\arq{A2_mcnemar_transferencia.csv}), usando o \textbf{p-valor ajustado por Holm}. Figura
-\arq{05b_transferencia_curvas.png}.
+\paragraph{(1) O ganho é o mesmo para as quatro arquiteturas?} Não, mas em nenhuma delas o pré-treino
+na ImageNet melhorou o resultado final de forma significativa. Na ResNet-18 e na VGG-16, o ganho é
+nulo dentro do ruído (menos de um décimo de ponto no teste; McNemar com $p=0{,}73$ e $p=1{,}0$). Na
+InceptionV3, a versão do zero errou menos que a pré-treinada no teste (17 contra 32 erros; $b=26$,
+$c=11$), mas a diferença deixa de ser significativa com a correção de Holm ($p=0{,}064$), e há duas
+ressalvas: uma única semente, e a divergência entre histórico e predições do Exp.~1 (pelo histórico, a
+InceptionV3 do zero era a pior rede da validação, e o pré-treino a teria melhorado em 1 ponto). Uma
+hipótese para a pré-treinada ter ficado abaixo é a LR de ajuste fino (0,003), escolhida na ResNet-18:
+ela parou na época 20, com melhor época 14, num platô. Na \FolhaNet{}, o pré-treino \emph{piorou} o
+resultado, e essa é a única diferença significativa depois da correção ($b=24$, $c=8$, $p=0{,}032$).
 
-Responder às três perguntas do enunciado:
-(1) \emph{O ganho é o mesmo para as quatro arquiteturas?}
-(2) \emph{O pré-treino muda mais o desempenho final ou a velocidade de convergência?} Já há indício: as
-pré-treinadas pararam antes (melhor época 16--21 contra 25--29 do zero).
-(3) \emph{Um pré-treino numa base bem menor que a ImageNet (Exp.~4) ainda compensa?} Se não compensar,
-explicar com a hipótese da escala $64\to224$, do estágio 4 em $2\times2$ e do tamanho do Tiny ImageNet.
-Um resultado negativo bem explicado vale tanto quanto um positivo.}
+\paragraph{(2) O pré-treino muda mais o desempenho final ou a velocidade de convergência?} A velocidade.
+Com os pesos da ImageNet, as consagradas chegam a F1 de 0,81--0,94 já na primeira época (contra
+0,14--0,51 do zero) e a 99\% da melhor F1 em 4--5 épocas (contra 12--18), como mostra a
+Figura~\ref{fig:transf-curvas}: as curvas coloridas sobem quase verticalmente, e as cinzas levam
+metade do orçamento para alcançá-las. No desempenho final, as redes do zero praticamente alcançam as
+pré-treinadas. O pré-treino economiza tempo de GPU, não acurácia.
+
+\paragraph{(3) Um pré-treino numa base bem menor que a ImageNet (Exp.~4) ainda compensa?} Não, nas
+condições testadas. Ele ainda acelera a convergência (99\% da melhor F1 em 8,7 épocas contra 18,3), mas
+termina em F1 menor na validação (0,9953 contra 0,9981) e no teste (0,9946 contra 0,9964), com mais
+erros nas três sementes do teste (24 a 35 contra 17 a 19). Nem a F1 da primeira época melhorou (0,42
+contra 0,52): o ponto de partida do Tiny ImageNet é, no início, pior que o aleatório com a
+inicialização da \FolhaNet{}. As hipóteses, compatíveis com os dados mas não testadas isoladamente,
+são: (i) a diferença de escala $64\to224$, que faz o estágio 4, com 73\% dos parâmetros, ser
+pré-treinado sobre mapas $2\times2$ e reutilizado sobre mapas $7\times7$; (ii) o pré-treino curto e de
+qualidade limitada (top-1 de 51\%, ainda subindo na última época) numa base 13 vezes menor que a
+ImageNet-1k; e (iii) a LR de ajuste fino (0,003), dez vezes menor que a do treino do zero, que pode ter
+impedido a rede de se afastar o suficiente de um ponto de partida ruim, o que é coerente com a parada
+antecipada num platô mais baixo.
 
 % ---------------------------------------------------------------------
 \subsection{A3: desempenho $\times$ custo}\label{sec:a3}
-\begin{table}[H]\centering\small
-\caption{Custo dos modelos. Fonte: \arq{A3_desempenho_custo.csv}.}
-\begin{tabular}{lrcccc}
+\begin{table}[H]\centering\scriptsize
+\caption{Custo dos modelos (\arq{A3_desempenho_custo.csv}). Operações: documentação do
+\emph{torchvision} (consagradas) e cálculo próprio (\FolhaNet{}); GMAC = $10^9$ multiplicações-somas
+por imagem. Tempo de predição medido na mesma máquina para todos os modelos (CPU extrapolada de uma
+amostra). F1 de teste: média do experimento indicado.}
+\label{tab:a3}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrcrcccccc}
 \toprule
-Rede & Parâm. (M) & Entrada & Memória GPU treino (GB) & Predição 1.000 img GPU (s) & Predição 1.000 img CPU (s) \\
+ & & & & Memória GPU & \multicolumn{2}{c}{Tempo/época treino (s)} & F1 teste & \multicolumn{2}{c}{Predição 1.000 imgs (s)} \\
+\cmidrule(lr){6-7}\cmidrule(lr){9-10}
+Rede & Parâm. (M) & Entrada & GMAC & treino (GB) & Exp.~1/3 & Exp.~2/4 (T4) & (zero / pré) & GPU & CPU \\
 \midrule
-ResNet-18 & 11,20 & 224 & & & \\
-VGG-16 BN & 134,42 & 224 & & & \\
-InceptionV3 & 24,45 & 299 & & & \\
-\FolhaNet{} & 1,51 & 224 & & & \\
+ResNet-18 & 11,20 & 224 & 1,82 & 0,9--1,0 & 173 (RTX) & 86 & 0,9961 / 0,9954 & 0,19 & 7,7 \\
+VGG-16 BN & 134,42 & 224 & 15,5 & 6,6--7,4 & 1.247 (RTX) & 278 & 0,9948 / 0,9955 & 1,37 & 53,2 \\
+InceptionV3 & 24,45 & 299 & 5,7 & 3,5 & 483 (RTX) & 186 & 0,9970 / 0,9935 & 0,80 & 31,3 \\
+\FolhaNet{} & 1,51 & 224 & 0,27 & 1,2 & 94 (T4) & 95 & 0,9964 / 0,9946 & \textbf{0,18} & \textbf{6,5} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
-\pendente{Completar com \arq{A3_desempenho_custo.csv} (uma linha por modelo) e a figura
-\arq{06_f1_vs_tempo_predicao.png}. \textbf{Cuidado:} os treinos rodaram em GPUs diferentes (RTX 5070
-Laptop, Tesla T4 e outra para a VGG-16 do Exp.~2), então o \emph{tempo por época de treino} não é
-comparável entre modelos. A comparação de custo deve usar o \textbf{tempo de predição}, medido na mesma
-máquina para todas as redes durante a análise; o tempo em CPU é o mais próximo de um celular.
 
-Responder: \emph{A topologia própria compete com as consagradas?} (F1 contra custo de predição) e
-\emph{A VGG-16 compensa ter mais de dez vezes os parâmetros da ResNet-18?} (comparar VGG-16 e
-ResNet-18 nos dois experimentos). Lembrar que a convolução depthwise economiza operações, mas não
-necessariamente tempo em GPU.}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{06_f1_vs_tempo_predicao.jpg}
+    \caption{F1 macro de teste em função do tempo de predição de 1.000 imagens, em GPU (esquerda) e em
+    CPU (direita), escala log; o tamanho do marcador é proporcional ao número de parâmetros e o canto
+    superior esquerdo é o ideal.}
+    \label{fig:f1-tempo}
+\end{figure}
+A Figura~\ref{fig:f1-tempo} resume o compromisso. A \FolhaNet{} do Exp.~3 é a mais rápida e a segunda
+maior F1 de teste; a única acima dela, a InceptionV3 do Exp.~1, custa 16 vezes mais parâmetros e é
+4,8 vezes mais lenta em CPU por 0,06 ponto de F1, diferença não significativa (McNemar $p=0{,}82$,
+Tabela~\ref{tab:mcnemar-13}). As duas VGG-16 estão no canto oposto: as mais lentas, com F1 no meio do
+grupo. A \FolhaNet{} do Exp.~4 tem o mesmo custo da do Exp.~3 e F1 menor, o que isola o efeito do
+pré-treino.
+
+\paragraph{Operações não são tempo.} A \FolhaNet{} faz 15\% das operações da ResNet-18, mas prevê só
+1,1 vez mais rápido em GPU (0,18 contra 0,19 s) e 1,2 vez em CPU (6,5 contra 7,7 s), e treina um pouco
+mais devagar na mesma GPU (95 contra 86 s por época na T4). As convoluções \emph{depthwise} fazem
+poucas contas por byte lido da memória e são menos otimizadas nas bibliotecas que as convoluções
+comuns, então a economia de operações não vira economia proporcional de tempo; a memória de treino
+(1,2 GB, perto da ResNet-18) também é dominada pelos mapas de ativação, não pelos pesos. A vantagem real
+da \FolhaNet{} é o tamanho (6 MB de pesos em float32, contra 45 MB da ResNet-18), que importa para
+baixar e guardar o modelo num celular.
+
+\paragraph{Cuidado com os tempos de treino.} O Exp.~1 rodou na RTX 5070 Laptop e os Exp.~2 a 4 na Tesla
+T4. O notebook foi mais lento em todas as redes (ResNet-18: 173 s por época contra 86 s na T4) e muito
+mais na VGG-16 (1.247 contra 278 s), provavelmente porque o seu pico de cerca de 7 GB esgotou os 8 GB
+de memória de vídeo. Por isso o tempo por época só é comparável dentro da coluna da T4.
+
+\paragraph{A topologia própria compete com as consagradas?} Sim. No teste, a \FolhaNet{} do zero
+(0,9964 $\pm$ 0,0004) fica acima da ResNet-18 e da VGG-16 nos dois experimentos e abaixo só da
+InceptionV3 do Exp.~1, sem diferença significativa contra nenhuma delas (Tabela~\ref{tab:mcnemar-13}),
+com 1,1\% dos parâmetros e 1,7\% das operações da VGG-16 e prevendo 7,8 vezes mais rápido que ela em
+GPU e 8,2 vezes em CPU (6,5 ms por imagem, o cenário mais próximo de um celular).
+
+\paragraph{A VGG-16 compensa ter mais de dez vezes os parâmetros da ResNet-18?} Não. No teste, ficou
+abaixo da ResNet-18 do zero (0,9948 contra 0,9961) e empatada com ela pré-treinada (0,9955 contra
+0,9954). Em troca, custa 12 vezes mais parâmetros, cerca de 8,5 vezes mais operações, 7 vezes mais
+memória no treino, 3,2 vezes mais tempo por época na mesma GPU e 7 vezes mais tempo de predição.
 
 % ---------------------------------------------------------------------
 \subsection{A4: métricas por classe e ROC}
-\pendente{Para o melhor modelo de cada experimento: tabela de F1 e AUC por classe
-(\arq{A4_por_classe_<execução>_teste.csv}; no relatório, mostrar ao menos as 5--10 piores classes e pôr
-a tabela completa em apêndice) e as curvas ROC micro e macro no mesmo gráfico, com as 5 classes de
-menor AUC (\arq{07_roc_<execução>_teste.png}).
+A Tabela~\ref{tab:a4} traz a F1 de cada classe no teste para o melhor modelo de cada experimento
+(pela F1 de validação): InceptionV3 (Exp.~1), VGG-16 BN (Exp.~2), \FolhaNet{} s42 (Exp.~3, modelo
+final) e \FolhaNet{} s43 (Exp.~4). As AUC por classe estão em \arq{A4_por_classe_<execucao>_teste.csv};
+como todas ficam entre 0,9998 e 1, a tabela mostra só a menor de cada modelo.
 
-Explicar \emph{por que uma AUC próxima de 1 pode conviver com erros relevantes}: cada classe positiva
-enfrenta 37 classes negativas, quase todas fáceis de separar; os negativos fáceis dominam a taxa de
-falsos positivos, então a AUC fica perto de 1 mesmo quando a classe é confundida com uma ou duas
-classes parecidas. O painel em escala log mostra onde as curvas diferem. A F1 por classe captura esses
-erros melhor que a AUC.}
+{\setlength{\tabcolsep}{5pt}
+\begin{table}[H]\centering\scriptsize
+\caption{F1 por classe no teste; $n$ = imagens de teste da classe. Em negrito, F1 abaixo de 0,99.}
+\label{tab:a4}
+\begin{tabular}{lrcccc}
+\toprule
+Classe & $n$ & InceptionV3 (Exp.~1) & VGG-16 BN (Exp.~2) & \FolhaNet{} (Exp.~3) & \FolhaNet{} (Exp.~4) \\
+\midrule
+Maçã: sarna & 94 & 0,995 & 1,000 & 1,000 & 1,000 \\
+Maçã: podridão-negra & 93 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Maçã: ferrugem & 41 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Maçã: sadia & 245 & 1,000 & 0,998 & 1,000 & 1,000 \\
+Mirtilo: sadia & 226 & 0,998 & 0,996 & 0,996 & 0,998 \\
+Cereja: oídio & 158 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Cereja: sadia & 128 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Milho: cercosporiose & 77 & \textbf{0,962} & \textbf{0,940} & \textbf{0,954} & \textbf{0,926} \\
+Milho: ferrugem-comum & 179 & 1,000 & 0,997 & 1,000 & 1,000 \\
+Milho: helmintosporiose & 147 & \textbf{0,979} & \textbf{0,973} & \textbf{0,976} & \textbf{0,966} \\
+Milho: sadio & 175 & 1,000 & 0,997 & 1,000 & 1,000 \\
+Uva: podridão-negra & 177 & 1,000 & 0,997 & 1,000 & 0,994 \\
+Uva: esca & 207 & 1,000 & 0,998 & 1,000 & 0,995 \\
+Uva: mancha-das-folhas & 162 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Uva: sadia & 64 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Laranja: greening (HLB) & 826 & 0,999 & 1,000 & 1,000 & 1,000 \\
+Pêssego: mancha-bacteriana & 344 & 0,999 & 1,000 & 0,997 & 0,997 \\
+Pêssego: sadio & 54 & 0,991 & 1,000 & 0,991 & 0,991 \\
+Pimentão: mancha-bacteriana & 150 & 0,997 & 0,997 & 0,997 & 0,993 \\
+Pimentão: sadio & 222 & 0,998 & 0,998 & 0,995 & 0,995 \\
+Batata: pinta-preta & 150 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Batata: requeima & 150 & 1,000 & 1,000 & 0,997 & 0,997 \\
+Batata: sadia & 23 & 1,000 & 1,000 & \textbf{0,978} & 1,000 \\
+Framboesa: sadia & 55 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Soja: sadia & 764 & 0,999 & 0,999 & 0,999 & 0,999 \\
+Abóbora: oídio & 276 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Morango: chamuscamento & 167 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Morango: sadio & 68 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Tomate: mancha-bacteriana & 319 & 0,997 & 0,997 & 0,997 & 0,997 \\
+Tomate: pinta-preta & 150 & 0,993 & \textbf{0,980} & 0,993 & \textbf{0,976} \\
+Tomate: requeima & 285 & 0,993 & 0,991 & 0,995 & \textbf{0,982} \\
+Tomate: mofo-das-folhas & 143 & 0,997 & 1,000 & 1,000 & 0,993 \\
+Tomate: septoriose & 265 & 0,998 & \textbf{0,987} & 1,000 & 0,991 \\
+Tomate: ácaro-rajado & 251 & 0,998 & 0,998 & 0,998 & 0,998 \\
+Tomate: mancha-alvo & 210 & 0,995 & \textbf{0,986} & 0,995 & \textbf{0,986} \\
+Tomate: TYLCV & 804 & 0,999 & 1,000 & 0,999 & 0,999 \\
+Tomate: vírus do mosaico & 56 & 1,000 & 1,000 & 1,000 & 1,000 \\
+Tomate: sadio & 238 & 1,000 & 1,000 & 1,000 & 1,000 \\
+\midrule
+\textbf{AUC mínima (todas as classes)} & & 0,99990 & 0,99991 & 0,99993 & 0,99986 \\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\paragraph{Interpretação.} A dificuldade principal é a mesma nos quatro modelos: o par
+\textbf{cercosporiose $\times$ helmintosporiose (\emph{Northern Leaf Blight}) do milho}, as únicas
+classes abaixo de 0,98 nos quatro modelos. São doenças de lesões alongadas, acinzentadas ou
+pardas, que se confundem visualmente (Seção~\ref{sec:a5}). O segundo foco são as doenças do tomate
+(pinta-preta, requeima, septoriose, mancha-alvo), a cultura com mais classes (10), e ele separa os
+modelos: a VGG-16 e a \FolhaNet{} pré-treinada ficam abaixo de 0,99 em duas ou três delas; a
+InceptionV3 e a \FolhaNet{} do zero ficam acima de 0,99 em todas.
+Na validação, a batata sadia (a menor classe) aparecia como difícil; no teste, só a \FolhaNet{} do zero
+erra nela, uma única imagem, o que mostra quanto uma classe de 23 imagens oscila entre conjuntos.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\linewidth]{07_roc_exp1_inception_v3_s42_teste.jpg}\\[1mm]
+    \includegraphics[width=0.72\linewidth]{07_roc_exp2_vgg16_bn_s42_teste.jpg}\\[1mm]
+    \includegraphics[width=0.72\linewidth]{07_roc_exp3_folhanet_s42_teste.jpg}\\[1mm]
+    \includegraphics[width=0.72\linewidth]{07_roc_exp4_folhanet_s43_teste.jpg}
+    \caption{Curvas ROC médias micro e macro (escala linear e TFP em escala log) e as 5 classes de menor
+    AUC, no teste: InceptionV3 (Exp.~1), VGG-16 BN (Exp.~2), \FolhaNet{} s42 (Exp.~3, modelo final) e
+    \FolhaNet{} s43 (Exp.~4), de cima para baixo.}
+    \label{fig:roc}
+\end{figure}
+
+\paragraph{Por que a AUC fica perto de 1 mesmo com erros.} Nos quatro modelos, nenhuma classe tem AUC
+de teste abaixo de 0,9998. A cercosporiose do milho é a classe de menor AUC em todos eles e, ainda
+assim, a AUC dela é 0,9999 com F1 entre 0,926 e 0,962. Cada classe positiva enfrenta 37 classes
+negativas, quase todas fáceis de separar: os milhares de negativos fáceis dominam a taxa de falsos
+positivos, então a AUC fica perto de 1 mesmo quando a classe é confundida com uma ou duas classes
+parecidas. Os painéis com a taxa de falsos positivos em escala log mostram onde as curvas diferem. A F1
+por classe captura esses erros muito melhor que a AUC.
 
 % ---------------------------------------------------------------------
-\subsection{A5: modelo final}
-\pendente{Nome do modelo final (maior F1 macro de validação entre os modelos) e o quadro de
-\arq{resumo_modelo_final.md}. Figuras \arq{09_matriz_confusao_modelo_final.png} (matriz no teste
-normalizada por linha; as linhas vermelhas separam as culturas) e \arq{10_tipos_de_erro.png}. Tabela
-dos 10 pares mais confundidos (\arq{A5_top10_pares_confundidos.csv}), separando: dentro da mesma
-cultura doença$\times$doença, doença$\to$sadia (doença não detectada), sadia$\to$doença (alarme falso),
-e confusões entre culturas (\arq{A5_tipos_de_erro.csv}).
+\subsection{A5: modelo final}\label{sec:a5}
+Pela regra do protocolo, o modelo final é o de maior F1 macro de validação entre as 16 execuções: a
+\textbf{\FolhaNet{} do Exp.~3, semente 42} (0,99816), por pouco à frente da InceptionV3 do Exp.~1
+(0,99804) e das outras duas sementes da \FolhaNet{} (0,99815 e 0,99794). Melhor época: 28 de 30; 1,51 M
+de parâmetros; entrada $224\times224$. A escolha foi feita antes de olhar o teste e não foi revista.
 
-Interpretar: os erros se concentram em quais culturas ou doenças? São doenças visualmente parecidas?
-Usar a galeria \arq{12_exemplos_*.png} para mostrar 1--2 erros e discutir se são ambíguos ou falhas
-reais. Opcional: a figura \arq{08_matrizes_confusao_por_rede.png} em apêndice.}
+\begin{table}[H]\centering\small
+\caption{Modelo final na validação e no teste (\arq{resumo_modelo_final.md}).}
+\label{tab:final}
+\begin{tabular}{lcc}
+\toprule
+ & Validação & Teste \\
+\midrule
+Acurácia & 0,9990 & 0,9977 \\
+Precisão macro & 0,9978 & 0,9972 \\
+Sensibilidade macro & 0,9985 & 0,9953 \\
+\textbf{F1 macro} & \textbf{0,9982} & \textbf{0,9962} (IC 95\%: 0,9942--0,9980) \\
+AUC macro & 0,99999 & 0,99999 \\
+Erros & 8 & 19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\linewidth]{09_matriz_confusao_modelo_final.jpg}
+    \caption{Matriz de confusão do modelo final no teste, normalizada por linha; as linhas vermelhas
+    separam as culturas.}
+    \label{fig:matriz-final}
+\end{figure}
+
+Como o modelo erra só 19 imagens, a Tabela~\ref{tab:erros} lista \emph{todos} os erros de teste, com a
+confiança (probabilidade \emph{softmax}) da classe predita.
+
+\begin{table}[H]\centering\scriptsize
+\caption{Todos os erros do modelo final no teste, por tipo (\arq{A5_top10_pares_confundidos.csv} e
+predições de teste).}
+\label{tab:erros}
+\begin{tabular}{llcll}
+\toprule
+Classe real & Classe predita & Erros & Confiança & Tipo \\
+\midrule
+Milho: cercosporiose & Milho: helmintosporiose & 5 & 0,53--0,89 & mesma cultura, doença $\times$ doença \\
+Milho: helmintosporiose & Milho: cercosporiose & 2 & 0,84; 0,98 & mesma cultura, doença $\times$ doença \\
+Tomate: TYLCV & Tomate: mancha-bacteriana & 2 & 0,59; 0,89 & mesma cultura, doença $\times$ doença \\
+Tomate: pinta-preta & Tomate: mancha-alvo & 1 & 0,29 & mesma cultura, doença $\times$ doença \\
+Tomate: pinta-preta & Tomate: requeima & 1 & 0,99 & mesma cultura, doença $\times$ doença \\
+Tomate: mancha-alvo & Tomate: ácaro-rajado & 1 & 0,80 & mesma cultura, doença $\times$ doença \\
+Pêssego: sadio & Pêssego: mancha-bacteriana & 1 & 0,96 & mesma cultura, sadia $\to$ doença (alarme falso) \\
+Pimentão: sadio & Pimentão: mancha-bacteriana & 1 & 0,96 & mesma cultura, sadia $\to$ doença (alarme falso) \\
+Batata: requeima & Tomate: requeima & 1 & 0,52 & entre culturas \\
+Mirtilo: sadia & Tomate: requeima & 1 & 0,99 & entre culturas \\
+Soja: sadia & Pêssego: mancha-bacteriana & 1 & 0,33 & entre culturas \\
+Soja: sadia & Pimentão: sadio & 1 & 0,87 & entre culturas \\
+Batata: sadia & Mirtilo: sadia & 1 & 0,39 & entre culturas \\
+\midrule
+\multicolumn{5}{l}{Total: 19 erros; 12 doença $\times$ doença, 2 alarmes falsos, 5 entre culturas, \textbf{0 doença não detectada}.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{10_tipos_de_erro.jpg}
+    \caption{Distribuição dos 19 erros do modelo final no teste por tipo.}
+    \label{fig:tipos-erro}
+\end{figure}
+
+\paragraph{Interpretação.} Quase dois terços dos erros (12 de 19) são confusões entre doenças da mesma
+cultura, e 7 deles são o par cercosporiose $\times$ helmintosporiose do milho: 5 das 77 folhas com
+cercosporiose (6,5\%) foram preditas como helmintosporiose. A galeria da Figura~\ref{fig:galeria}
+mostra por quê: as folhas com cercosporiose que o modelo errou têm lesões longas e coalescidas ou estão
+quase inteiramente necrosadas, padrão parecido com as lesões em ``charuto'' da helmintosporiose,
+enquanto os acertos têm as manchas retangulares pequenas típicas da cercosporiose. Os dois falsos
+positivos são helmintosporioses com manchas pequenas. Ou seja, o modelo erra justamente onde o sintoma
+de uma doença se parece com o da outra.
+
+Os erros entre culturas também são informativos. A batata com requeima predita como tomate com
+requeima é um erro de espécie com o sintoma certo: as duas doenças são causadas pelo mesmo patógeno
+(\emph{Phytophthora infestans}) e produzem lesões parecidas. Os outros quatro partem de folhas
+sadias (mirtilo, soja, batata), duas delas preditas como sadias de outra cultura de formato parecido, e
+quase todos com confiança baixa. O erro mais preocupante é um mirtilo sadio predito como tomate com
+requeima com confiança de 0,99: um alarme falso de doença, de outra cultura, com o modelo convicto.
+
+\paragraph{Confiança.} Nove dos 19 erros têm confiança abaixo de 0,7, contra só 9 dos 8.124 acertos.
+Um limiar de 0,7 mandaria para revisão 18 imagens (0,2\% do teste) e pegaria metade dos erros, o que
+sugere uma forma simples de o aplicativo dizer ``não tenho certeza'' (Seção~\ref{sec:discussao}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{12_exemplos_cercosporiose_modelo_final.jpg}
+    \caption{Cercosporiose do milho, a classe de menor F1 do modelo final no teste (0,954): exemplos de
+    verdadeiros positivos, falsos positivos, falsos negativos (os 5) e verdadeiros negativos mais
+    próximos da fronteira, com a probabilidade $p(c)$ atribuída à cercosporiose.}
+    \label{fig:galeria}
+\end{figure}
 
 % ---------------------------------------------------------------------
 \subsection{A6: espécie ou sintoma}
-\pendente{Tabela \arq{A6_especie_vs_sintoma.csv} e figura \arq{13_especie_vs_sintoma.png}: F1 média e
-mínima nas 5 culturas de classe única (mirtilo, framboesa, soja, laranja, abóbora), em que reconhecer a
-espécie basta, contra as culturas com várias condições, em que é preciso reconhecer o sintoma. Tabela
-\arq{A6_erros_cultura_vs_sintoma.csv}: nas culturas com várias condições, quantos erros foram de cultura
-e quantos de sintoma (cultura certa, condição errada).
+\begin{table}[H]\centering\small
+\caption{F1 no teste nas 5 culturas de classe única (mirtilo, framboesa, soja, laranja, abóbora), em que
+reconhecer a espécie basta, contra as 33 classes das culturas com várias condições
+(\arq{A6_especie_vs_sintoma.csv}), e origem dos erros nessas culturas (5.996 imagens;
+\arq{A6_erros_cultura_vs_sintoma.csv}).}
+\label{tab:a6}
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{2}{c}{Classe única} & \multicolumn{2}{c}{Várias condições} & \multicolumn{2}{c}{Erros (várias condições)} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Exp. & Rede & F1 média & F1 mín. & F1 média & F1 mín. & de cultura & de sintoma \\
+\midrule
+1 & InceptionV3 & 0,9993 & 0,9978 & 0,9967 & 0,9615 & 1 & 13 \\
+2 & VGG-16 BN & 0,9990 & 0,9956 & 0,9949 & 0,9396 & 1 & 24 \\
+3 & \FolhaNet{} & 0,9989 & 0,9956 & 0,9958 & 0,9536 & 2 & 14 \\
+4 & \FolhaNet{} & 0,9993 & 0,9978 & 0,9933 & 0,9262 & 2 & 30 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Interpretar: se as culturas de classe única têm F1 perto de 1 e os erros restantes são quase todos de
-sintoma, o modelo reconhece bem a espécie e o difícil é distinguir doenças dentro da mesma cultura.
-Relacionar com Noyan \cite{noyan2022}: parte do acerto pode vir de pistas que não são o sintoma (fundo,
-iluminação).}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{13_especie_vs_sintoma.jpg}
+    \caption{F1 de teste de cada classe, separando as culturas de classe única (laranja) das culturas com
+    várias condições (azul), para o melhor modelo de cada experimento.}
+    \label{fig:especie}
+\end{figure}
+
+\paragraph{Interpretação.} Nos quatro modelos, as classes de culturas de classe única ficam todas acima
+de 0,995 de F1, enquanto as das culturas com várias condições se espalham até 0,93
+(Figura~\ref{fig:especie}): toda a cauda de baixo é de classes em que é preciso reconhecer o sintoma.
+Nas culturas com várias condições, de 88\% a 96\% dos erros são de \emph{sintoma} (cultura certa,
+condição errada); a acurácia da cultura passa de 0,9996 em todos os modelos. O modelo reconhece bem a
+espécie; o difícil é distinguir condições dentro da mesma cultura, e é aí que os modelos se separam
+(14 erros de sintoma na \FolhaNet{} do zero contra 30 na pré-treinada). Isso não prova que o modelo
+olha para o sintoma: Noyan \cite{noyan2022} mostra que parte do acerto na PlantVillage pode vir de
+pistas que não são o sintoma, como o fundo e a iluminação, que variam entre as sessões de fotografia de
+cada classe.
 
 % ---------------------------------------------------------------------
 \subsection{Comparação Exp.~1 $\times$ Exp.~3 e Exp.~2 $\times$ Exp.~4}
-\pendente{McNemar entre as consagradas do zero e a \FolhaNet{} do zero
-(\arq{mcnemar_exp1_vs_exp3.csv}, usar o p-valor de Holm): a \FolhaNet{} difere significativamente? Na
-comparação Exp.~2$\times$Exp.~4, deixar claro que \textbf{dois fatores mudam ao mesmo tempo}
-(arquitetura e base de origem: ImageNet-1k com cerca de 1,28 milhão de imagens contra Tiny ImageNet com
-100 mil, em $64\times64$), então a diferença não pode ser atribuída a um só deles.}
+
+\begin{table}[H]\centering\small
+\caption{Teste de McNemar entre as consagradas do zero e a \FolhaNet{} do zero, no teste, semente 42
+(\arq{mcnemar_exp1_vs_exp3.csv}). $b$: consagrada acerta e \FolhaNet{} erra; $c$: o contrário.}
+\label{tab:mcnemar-13}
+\begin{tabular}{lcccc}
+\toprule
+Comparação & $b$ & $c$ & $p$ & $p$ (Holm) \\
+\midrule
+ResNet-18 $\times$ \FolhaNet{} & 6 & 12 & 0,238 & 0,476 \\
+InceptionV3 $\times$ \FolhaNet{} & 11 & 9 & 0,824 & 0,824 \\
+VGG-16 BN $\times$ \FolhaNet{} & 7 & 16 & 0,093 & 0,279 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Exp.~1 $\times$ Exp.~3 (do zero).} Na validação, a \FolhaNet{} (0,9981 $\pm$ 0,0001) ficou
+acima da ResNet-18 (0,9959 $\pm$ 0,0010) e da VGG-16 (0,9963), empatada com a InceptionV3 (0,9980). No
+teste, a vantagem encolhe e nenhuma diferença é significativa: a \FolhaNet{} erra menos que a ResNet-18
+(19 contra 25 erros na semente 42) e que a VGG-16 (19 contra 28) e um pouco mais que a InceptionV3 (19
+contra 17). Sem pré-treino, a arquitetura projetada pela equipe se iguala às consagradas, com uma fração
+do tamanho.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{08_matrizes_confusao_por_rede.jpg}
+    \caption{Matrizes de confusão de teste do melhor modelo de cada rede e experimento, normalizadas por
+    linha, com a cor em escala log para destacar os poucos erros fora da diagonal.}
+    \label{fig:matrizes}
+\end{figure}
+
+A Figura~\ref{fig:matrizes} mostra que os erros dos oito modelos caem quase nos mesmos lugares: o bloco
+do milho (perto do canto superior esquerdo, cercosporiose $\times$ helmintosporiose, presente em todos)
+e o bloco do tomate (canto inferior direito), mais denso nos modelos com F1 menor (VGG-16, InceptionV3 do
+Exp.~2 e \FolhaNet{} do Exp.~4). Os pontos isolados longe da diagonal são as poucas trocas de cultura.
+
+\paragraph{Exp.~2 $\times$ Exp.~4 (pré-treinadas).} No teste, as consagradas com pesos da ImageNet
+(0,9935 a 0,9955) e a \FolhaNet{} pré-treinada no Tiny ImageNet (0,9946) ficaram no mesmo intervalo: a
+\FolhaNet{} pré-treinada fica abaixo da VGG-16 e da ResNet-18, mas acima da InceptionV3. Nessa
+comparação, \textbf{dois fatores mudam ao mesmo tempo}: a arquitetura e a base de origem (ImageNet-1k,
+com cerca de 1,28 milhão de imagens, contra Tiny ImageNet, com 100 mil, em $64\times64$), então a
+diferença não pode ser atribuída a um só deles. O que os dados mostram é que a \FolhaNet{} pré-treinada
+perde para a própria \FolhaNet{} do zero (A2), o que aponta o problema no pré-treino, e não na
+arquitetura.
 
 % =====================================================================
 \section{Discussão crítica e recomendação final}\label{sec:discussao}
@@ -692,78 +1132,112 @@ Acurácias acima de 99\% nesta base convivem com dois resultados incômodos da l
 cai para pouco mais de 31\% em imagens obtidas em outras condições \cite{mohanty2016}, e um
 classificador treinado com apenas 8 pixels do fundo chega a cerca de 49\% de acurácia, muito acima do
 acaso de 2,6\% \cite{noyan2022}. Ou seja, a PlantVillage tem pistas que não são o sintoma, e um número
-alto no teste não garante que o modelo aprendeu a doença.
+alto na validação ou no teste não garante que o modelo aprendeu a doença.
 
 \subsection{Custo dos erros em um aplicativo de diagnóstico}
 Deixar passar uma doença (doença$\to$sadia) tende a ser o erro mais caro: o produtor não age e a
 doença se espalha. Apontar doença numa folha sadia (alarme falso) gera custo de verificação ou de
 tratamento desnecessário, mas é recuperável. Errar a doença dentro da mesma cultura pode levar a um
-tratamento errado; errar a própria cultura indica que o modelo nem entendeu a imagem, mas é um erro
-que o usuário percebe facilmente, porque sabe qual planta fotografou.
-\pendente{Quantificar com \arq{A5_doente_vs_sadia_teste.csv} (doentes preditas como sadias e
-\textbf{sensibilidade para doença}; sadias preditas como doentes e especificidade) e com
-\arq{A5_tipos_de_erro.csv}. Dizer onde cada tipo aparece na matriz de confusão (fora da diagonal, dentro
-ou fora dos blocos de cultura; colunas das classes sadias) e qual métrica o captura (sensibilidade da
-classe doente = FN; precisão = FP).}
+tratamento errado, e é o erro mais frequente do modelo final (12 de 19); errar a própria cultura
+indica que o modelo nem entendeu a imagem, mas é um erro que o usuário percebe facilmente, porque sabe
+qual planta fotografou.
+
+No modelo final, no teste (\arq{A5_doente_vs_sadia_teste.csv}), \textbf{nenhuma} das 5.881 folhas
+doentes foi predita como sadia, de qualquer cultura (sensibilidade para doença de 100\%), e 4 das 2.262
+folhas sadias foram preditas como doentes (especificidade de 99,82\%): pêssego e pimentão sadios como
+mancha-bacteriana da própria cultura, e mirtilo e soja sadios como doenças de outras culturas. Na matriz
+de confusão (Figura~\ref{fig:matriz-final}), a doença não detectada apareceria dentro do bloco da
+cultura, na coluna da classe sadia (medida pela sensibilidade da classe doente, FN); o alarme falso
+aparece na linha da classe sadia (reduz a precisão da classe doente predita, FP); as confusões doença
+$\times$ doença ficam dentro do bloco, fora da diagonal (medidas pela F1 por classe); e as trocas de
+cultura ficam fora dos blocos (medidas pela acurácia da cultura, A6). Zero doenças não detectadas em
+8.143 imagens é um bom resultado, mas não garante que a taxa real seja zero.
 
 \subsection{Modelo recomendado}
-\pendente{Recomendar um modelo considerando F1 macro \emph{e} custo de predição em CPU (A3). Se a
-\FolhaNet{} ficar no nível das consagradas, ela é a candidata natural para um celular. Discutir se o
-modelo poderia ser usado por um produtor no campo: provavelmente não sem nova coleta, porque fotos de
+Recomendamos a \textbf{\FolhaNet{} treinada do zero (Exp.~3)}. Ela foi escolhida pela validação, e o
+teste confirma que a escolha se sustenta: segunda maior F1 média de teste (0,9964), sem diferença
+significativa para a primeira (InceptionV3 do Exp.~1), o menor desvio entre sementes, nenhuma doença
+classificada como sadia, e de longe o menor custo (1,5 M de parâmetros, 6 MB de pesos, 0,27 GMAC,
+cerca de 6,5 ms por imagem em CPU), o que a torna a candidata natural para um celular. O pré-treino no
+Tiny ImageNet não deve ser usado na forma testada.
+
+O modelo, porém, provavelmente não serviria a um produtor no campo sem nova coleta de dados: fotos de
 campo têm fundo variado, iluminação natural, folha presa à planta, sombras e várias folhas por foto,
-diferente da distribuição da PlantVillage.}
+diferente da distribuição da PlantVillage. A demonstração a seguir ilustra o problema.
+
+\subsection{Demonstração: uma imagem fora da distribuição}\label{sec:demo}
+O comando \texttt{python main.py prever foto.jpg} carrega o modelo final e classifica uma imagem nova
+(Figura~\ref{fig:demo}). Para a demonstração usamos de propósito uma imagem que \emph{não} é uma folha:
+a foto de um tomate maduro, sobre fundo branco.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{demo_tomate.jpg}
+    \caption{Demonstração: o modelo final classifica a foto de um fruto de tomate (fora da distribuição
+    de treino) e devolve as 5 classes mais prováveis.}
+    \label{fig:demo}
+\end{figure}
+
+O modelo responde ``Tomate: sadia'' com 99,9\% de confiança. A resposta parece certa, mas o modelo nunca
+viu um fruto: foi treinado só com folhas destacadas. Ele provavelmente reconheceu cor e textura
+associadas ao tomate (a cor verde das sépalas, a ausência de manchas), e a \emph{softmax}, que sempre
+distribui 100\% da probabilidade entre as 38 classes conhecidas, transformou isso numa certeza quase
+total. É o mesmo mecanismo que, com uma foto de campo ou de uma cultura ausente da base, produziria uma
+resposta errada com a mesma convicção. Por isso o limiar de confiança da Seção~\ref{sec:a5} ajuda com
+erros \emph{dentro} da distribuição, mas não protege contra imagens fora dela: aqui a confiança era alta.
 
 \subsection{Culturas ausentes e adaptação ao Ceará}
 A PlantVillage não contém culturas relevantes para o Ceará, como caju, feijão-caupi, mandioca, banana e
 melão. Para uma folha dessas culturas, o modelo ainda devolveria uma das 38 classes, possivelmente com
-alta confiança, porque a \emph{softmax} sempre distribui 100\% da probabilidade entre as classes
-conhecidas: o sistema não sabe dizer ``não conheço''. Adaptá-lo à região exigiria:
-\begin{itemize}
-  \item coletar fotos das culturas e das doenças locais (por exemplo, antracnose e mofo-preto no caju;
-  mosaico no feijão-caupi; bacteriose e superbrotamento na mandioca; sigatoka e mal-do-Panamá na
-  bananeira; oídio e míldio no meloeiro), validadas por especialistas;
-  \item fotografar \emph{em campo}, com celulares variados, fundo natural e iluminação variável, para
-  não repetir o viés de laboratório;
-  \item registrar a folha ou planta de origem, para fazer a partição por folha e evitar vazamento;
-  \item acrescentar uma forma de rejeição (classe ``outra cultura'' ou limiar de confiança);
-  \item reaproveitar o modelo atual como ponto de partida (transferência), ajustando-o à nova base.
-\end{itemize}
-\pendente{Revisar a lista de doenças com uma fonte agronômica (por exemplo, publicações da Embrapa) e
-citar.}
+alta confiança, como mostra a demonstração: o sistema não sabe dizer ``não conheço''. Adaptá-lo à
+região exigiria:
+(i) coletar fotos das culturas e doenças locais (por exemplo, antracnose e mofo-preto no caju;
+mosaico no feijão-caupi; bacteriose e superbrotamento na mandioca; sigatoka e mal-do-Panamá na
+bananeira; oídio e míldio no meloeiro), com rótulos validados por especialistas; (ii) fotografar
+\emph{em campo}, com celulares variados, fundo natural e iluminação variável; (iii) registrar a folha
+de origem, para particionar por folha e evitar vazamento; (iv) acrescentar uma forma de rejeição
+(classe ``outra cultura'' ou ``não é folha'', treinada com exemplos negativos, além do limiar de
+confiança); e (v) reaproveitar o modelo atual como ponto de partida (transferência).
 
 % =====================================================================
 \section{Limitações e trabalhos futuros}
 % =====================================================================
 \subsection{Limitações}
 \begin{enumerate}
+  \item \textbf{Divergência no Exp.~1:} a F1 de validação recalculada a partir dos checkpoints do Exp.~1
+  difere da registrada no treino (muito na InceptionV3: 0,9980 contra 0,9870), sem causa identificada; a
+  conclusão sobre a transferência na InceptionV3 depende de qual dos dois números vale.
+  \item \textbf{Intervalos largos:} com 8.143 imagens de teste e menos de 40 erros por modelo, os IC de
+  95\% da F1 têm cerca de 0,004 de largura, maiores que a maioria das diferenças entre modelos; o
+  \emph{bootstrap} foi feito só para a semente 42.
   \item \textbf{Vazamento entre conjuntos:} a base tem várias fotos da mesma folha e a partição é por
   imagem, então a mesma folha pode estar no treino e no teste, o que infla os resultados.
   \item \textbf{Distribuição de laboratório:} fundo uniforme e folhas destacadas; os resultados não se
-  transferem diretamente para o campo \cite{mohanty2016,noyan2022}.
-  \item \textbf{Uma semente para VGG-16 e InceptionV3} (permitido pelo enunciado): sem desvio padrão
-  para essas redes.
-  \item \textbf{Resolução da InceptionV3} ($299$ contra $224$): fator de confusão na comparação.
-  \item \textbf{Busca de LR}: feita só na ResNet-18 e transferida para as demais; nos dois cenários, o
-  valor vencedor ficou no limite superior da grade, com apenas 5 épocas por configuração.
-  \item \textbf{Busca de topologia}: 1 semente e 5 épocas; a margem da versão vencedora (0,9 ponto de
-  F1) é pequena.
-  \item \textbf{Orçamento de épocas}: as redes do zero usaram quase todas as 30 épocas e talvez ainda
-  melhorassem com mais.
-  \item \textbf{GPUs diferentes} entre experimentos: o tempo de treino por época não é comparável entre
-  modelos.
-  \item \textbf{Pré-treino do Exp.~4}: em $64\times64$ contra $224\times224$ no ajuste fino, e numa base
-  cerca de 13 vezes menor que a ImageNet-1k.
-  \item \textbf{Não determinismo}: \texttt{cudnn.benchmark} ativado (mais rápido, mas resultados não são
-  bit a bit reprodutíveis).
+  transferem diretamente para o campo \cite{mohanty2016,noyan2022}, como sugere a demonstração.
+  \item \textbf{Comparações com pouca margem:} uma semente para VGG-16 e InceptionV3 (permitido pelo
+  enunciado); InceptionV3 em $299$ contra $224$ das demais (fator de confusão); duas GPUs, o que torna o
+  tempo de treino do Exp.~1 não comparável com o dos demais.
+  \item \textbf{Buscas curtas:} a de LR foi feita só na ResNet-18, com 5 épocas, e o vencedor ficou no
+  limite superior da grade nos dois cenários; a LR de ajuste fino pode não ser a ideal para a InceptionV3
+  e para a \FolhaNet{}; a de topologia usou 1 semente e 5 épocas, com margem pequena (0,9 ponto de F1).
+  \item \textbf{Orçamento de épocas:} as redes do zero usaram as 30 épocas com a perda de validação
+  ainda caindo e talvez melhorassem com mais.
+  \item \textbf{Pré-treino do Exp.~4:} em $64\times64$ contra $224\times224$ no ajuste fino, curto
+  (ainda melhorando na última época) e numa base 13 vezes menor que a ImageNet-1k.
+  \item \textbf{Não determinismo:} \texttt{cudnn.benchmark} ativado (resultados não reprodutíveis bit
+  a bit).
 \end{enumerate}
-\pendente{Acrescentar limitações que surgirem na análise final (por exemplo, algum modelo incompleto).}
 
 \subsection{Trabalhos futuros}
 \begin{itemize}
+  \item Investigar a divergência entre histórico e checkpoint da InceptionV3 do Exp.~1 e repetir as
+  consagradas com três sementes.
   \item Partição por folha (agrupando fotos da mesma folha) para medir o vazamento.
   \item Avaliação em fotos de campo (por exemplo, a base PlantDoc) para medir a queda fora do laboratório.
-  \item Pré-treino da \FolhaNet{} em resolução maior ($128\times128$ ou um subconjunto da ImageNet-1k).
-  \item Rejeição de imagens fora da distribuição (culturas desconhecidas).
+  \item Pré-treino da \FolhaNet{} em resolução maior ($128\times128$ ou um subconjunto da ImageNet-1k),
+  por mais épocas, e busca de LR própria para o ajuste fino.
+  \item Rejeição de imagens fora da distribuição (culturas desconhecidas, imagens que não são folhas) e
+  calibração da confiança.
   \item Exportação para celular (quantização) e medição de latência num aparelho real.
   \item Outras arquiteturas para celular (por exemplo, MobileNet, EfficientNet), mencionadas aqui só como
   trabalho futuro, conforme a restrição do enunciado.
