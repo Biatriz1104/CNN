@@ -1,6 +1,3 @@
-'''Análise dos resultados (itens A1 a A6), McNemar e escolha do modelo final.
-As contas ficam em metricas.py e as figuras em graficos.py; aqui ficam as tabelas
-e a ordem da análise (rodar_analise, no fim do arquivo).'''
 import json
 
 import numpy as np
